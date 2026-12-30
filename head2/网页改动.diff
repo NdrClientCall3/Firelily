@@ -1,0 +1,377 @@
+--- ../web/toon.js	2026-12-29 22:34:53.517859900 +0800
++++ web/toon.js	2026-12-30 00:03:34.512993500 +0800
+@@ -6,7 +6,7 @@
+ // kind：skin 脸和耳朵 / body 身体皮肤 / hair 头发 / cloth 布料（两段明暗，有代理法线就用）/ flat 平涂贴片 / iris 贴图平涂 / nose 鼻头小竖线
+ // line 描边色，lineW 描边粗细倍数（0 不描）；push 朝镜头提前的米数（贴片防穿插）；through 透过刘海可见
+ export const MATERIALS = {
+-  face:     { kind: 'skin', lit: '#FEE7D8', dark: '#EDB9A7', blush: '#FBB9AE', line: '#553229', lineW: 1, lineBack: .013 },
++  face:     { kind: 'skin', warp: 1, lit: '#FEE7D8', dark: '#EDB9A7', blush: '#FBB9AE', line: '#553229', lineW: 1, lineBack: .013 },
+   ear:      { kind: 'skin', lit: '#EDB3A1', dark: '#DE9785', blush: '#FBB9AE', line: '#553229', lineW: 1 },
+   skin:     { kind: 'body', lit: '#FEE7D8', dark: '#EDB9A7', edge: '#F6BFA9', line: '#553229', lineW: 1, lineBack: .03 },
+   basetop:  { kind: 'cloth', lit: '#FAFAF8', dark: '#CBCEDA', line: '#4F3A35', lineW: 1, lineBack: .007 },
+@@ -20,19 +20,25 @@
+   shirt:    { kind: 'cloth', lit: '#FAFAF8', dark: '#C6CEE4', line: '#4F3A35', lineW: 1 },
+   collar:   { kind: 'cloth', lit: '#FAFAF8', dark: '#C6CEE4', line: '#4F3A35', lineW: 1 },
+   bow:      { kind: 'cloth', lit: '#4F78BE', dark: '#3A5A9A', line: '#26355C', lineW: 1 },
+-  white:    { kind: 'flat', color: '#FBFCFE', shadow: '#D9D5E0' },
+-  lidshade: { kind: 'flat', color: '#C9CCD8' },
+-  iris:     { kind: 'iris' },
+-  spark:    { kind: 'flat', color: '#FFFFFF' },
+-  lash:     { kind: 'flat', color: '#33201E', push: .0012, through: true },
+-  crease:   { kind: 'flat', color: '#8A5148', push: .0008 },
+-  brow:     { kind: 'flat', color: '#6E4A33', push: .0012, through: true },
+-  mline:    { kind: 'flat', color: '#5E3A34', push: .0006 },
+-  mouthin:  { kind: 'flat', color: '#8E4640' },
++  white:    { kind: 'flat', warp: 1, ball: 1, color: '#FBFCFE', shadow: '#D9D5E0' },
++  lidshade: { kind: 'flat', warp: 1, ball: 1, color: '#C9CCD8' },
++  iris:     { kind: 'iris', warp: 1, ball: 1 },
++  spark:    { kind: 'flat', warp: 1, ball: 1, spark: 1, color: '#FFFFFF' },
++  lash:     { kind: 'flat', warp: 1, color: '#33201E', push: .0012, through: true },
++  crease:   { kind: 'flat', warp: 1, color: '#8A5148', push: .0008 },
++  brow:     { kind: 'flat', warp: 1, color: '#6E4A33', push: .0012, through: true },
++  mline:    { kind: 'flat', mouth: 1, color: '#5E3A34', push: .0006 },
++  mouthin:  { kind: 'flat', color: '#AC5F57' },
++  tongue:   { kind: 'flat', color: '#D98C82' },
++  teeth:    { kind: 'flat', color: '#FFFBF8' },
++  lipline:  { kind: 'flat', color: '#5E3A34', push: .0008 },
+   noseside: { kind: 'nose', color: '#5E3A34', push: .0005 },
+ };
+ // 绘制顺序；眉和睫毛先写模板，头发在模板处半透明
+-const ORDER = { white: 1, lidshade: 2, iris: 3, spark: 4, crease: 5, mline: 5, noseside: 5, lash: 6, brow: 6, hair: 10, band: 12 };
++const ORDER = { mouthin: 1, tongue: 2, teeth: 3, lipline: 5, white: 1, lidshade: 2, iris: 3, spark: 4, crease: 5, mline: 5, noseside: 5, lash: 6, brow: 6, hair: 10, band: 12 };
++
++// 眼白露出来的地方盖章，虹膜和高光只画在章里，视线转到头也不会穿出眼眶；口腔同理，牙和舌只画在张开的口里
++const STAMP = { iris: [128, 0], spark: [128, 0], mouthin: [64, 1], tongue: [64, 0], teeth: [64, 0] };
+ 
+ const col = h => { const c = new THREE.Color(); c.setStyle(h, THREE.LinearSRGBColorSpace); return c; };   // 直接当 sRGB 数值用，不做转换
+ 
+@@ -40,7 +46,8 @@
+ #include <common>
+ #include <morphtarget_pars_vertex>
+ #include <skinning_pars_vertex>
+-uniform float uPush; uniform float uHeadZ;
++uniform float uPush; uniform vec2 uShut; uniform float uLid; uniform float uGaze; uniform float uGazePush;                 // 视线偏得越多，虹膜越往前提，不会陷进眼白
++ uniform float uHeadZ;
+ varying vec3 vN; varying vec3 vView; varying vec3 vRest; varying float vRel;
+ attribute float _sb; varying float vSb;
+ #ifdef K_SKIN
+@@ -65,6 +72,32 @@
+ #ifdef OUTLINE
+   attribute vec3 _on; attribute float _bk; uniform float uLineMax; uniform float uLineWorld; uniform float uLineMin; uniform float uLineW; uniform float uLinePush; uniform float uLineBack; varying float vOw;
+ #endif
++#ifdef K_EYE
++// 眼区随镜头微调（和手绘的习惯一样）：侧转时远侧眼往鼻梁方向收窄，睫毛尾不绕到轮廓后面；俯仰时把前后落差造成的倾斜去掉一部分。
++// 所有东西（皮肤、眼白、虹膜、睫毛、双眼皮、眉）用同一个只跟位置有关的变形，沿脸面滑，互相不会错开。平视 35 度以内睁眼时 uWarp.x 为 0，一点不动
++uniform vec4 uWarp; uniform vec4 uWarpA; uniform vec2 uGo; uniform vec3 uTilt;       // uWarp：开关, 远侧是哪边, 内角和外角滑到的方位角；uWarpA：弯曲, 睫毛尾抬放（米）, 贴脸程度, 远侧外角收扁；uTilt：倾斜补偿量, 镜头水平方向
++uniform sampler2D uFaceR; float faceR(float a, float y){ return texture2D(uFaceR, vec2((clamp(a, 0., 1.35)/1.35*63. + .5)/64., (clamp((y - 1.34243)/.155841, 0., 1.)*47. + .5)/48.)).r + .14; }      // 脸面半径表（steps/face_radius.py）
++vec3 eyeWarp(vec3 p){
++  float m = smoothstep(1.366, 1.385, p.y) * (1. - smoothstep(1.466, 1.492, p.y)); if (uWarp.x < .5 || m <= 0. || p.z < 0.) return p;
++  float s = p.x < 0. ? -1. : 1., a = atan(abs(p.x), p.z), b = a; const float A0 = .2, A1 = .762, A2 = 1.35;
++  float off = length(p.xz) - faceR(a, p.y), y = p.y; if (s == uWarp.y) { float t = (a - A0)/(A1 - A0); b = a < A0 ? a*uWarp.z/A0 : a < A1 ? uWarp.z + (uWarp.w - uWarp.z)*t*(uWarpA.x + (1. - uWarpA.x)*t) : a < A2 ? uWarp.w + (A2 - uWarp.w)*(a - A1)/(A2 - A1) : a; b = mix(a, b, m * (1. - smoothstep(1.430, 1.470, p.y))); }
++  vec2 cd = uTilt.yz; float c = s == uWarp.y ? (uWarp.z + uWarp.w)*.5 : .47;
++  if (s == uWarp.y) { float w = m*smoothstep(.42, .74, a); y += uWarpA.y * w; off *= 1. - uWarpA.z * w;
++    #ifdef K_PART
++      off = mix(off, -.004, m * smoothstep(.55 - .4*min(1., uShut.x + uShut.y), .95 - .4*min(1., uShut.x + uShut.y), uGo.x));                     // 滑到鼻梁后面时顺便沉进脸里，不留一小片
++    #endif
++    float d = p.y - 1.4066; y -= .72 * uWarpA.w * smoothstep(.56, .72, a) * m * d * exp(-d*d/.0006); }              // 闭着的远侧眼：睫毛尾贴着脸面绕过去，末端放平，不在轮廓上打卷
++  float k = m * smoothstep(.02, .16, a) * (1. - smoothstep(.85, 1.25, a));
++  y += uTilt.x * k * (dot(cd, vec2(s*sin(b), cos(b)))*faceR(b, p.y) - dot(cd, vec2(s*sin(c), cos(c)))*faceR(c, 1.405));
++  float r = off + faceR(b, y); return vec3(s*sin(b)*r, y, cos(b)*r);
++}
++#endif
++#ifdef K_IRIS
++uniform float uGazeX;
++#endif
++#if defined(OUTLINE) || defined(K_STAMP) || defined(K_MLINE)
++uniform vec2 uProf;                                                    // x：鼻子自己的轮廓线出现的程度（侧转 48 到 53 度）；y：侧脸程度，中线一带的轮廓补满粗细
++#endif
+ void main(){
+   vec3 transformed = position; vRest = position;
+   #ifdef K_COVER
+@@ -76,8 +109,24 @@
+   vec3 nrm = normal;
+   #ifdef OUTLINE
+     nrm = _on;
++    #ifdef K_EYE
++      nrm = mix(nrm, vec3(0., 0., 1.), .85*uProf.y*(1. - smoothstep(.006, .016, abs(position.x)))*smoothstep(1.3245, 1.330, position.y)*(1. - smoothstep(1.342, 1.3475, position.y)));      // 侧面看嘴唇那一小段：线朝前撑，不断开
++    #endif
+   #endif
+   #include <morphtarget_vertex>
++  #ifdef K_STAMP
++    float grow = position.x*uWarp.y > 0. ? uWarpA.w : uProf.x;                  // 侧转时章放大一圈，虹膜从眼角前面鼓出来的那部分也画
++    transformed.xy += (transformed.xy - vec2(sign(position.x)*.054, 1.4055)) * (position.x*uWarp.y > 0. ? vec2(.22) : vec2(.22, .0)) * grow * (1. - min(1., uShut.x + uShut.y)); if (position.x*uWarp.y < 0.) transformed.z += .004*uProf.x;
++  #endif
++  #ifdef K_MLINE
++    if (abs(position.x) < .03) { float q = uProf.y * (1. - smoothstep(.0040, .0100, abs(transformed.x))); transformed.x *= 1. - .85*q; transformed.z += .0016*q; }      // 正侧面时嘴线的里端接到轮廓上
++  #endif
++  #ifdef K_IRIS
++    if (position.x*uWarp.y > 0. && uGazeX*uWarp.y < 0.) transformed.x -= uGazeX * .0082 * uWarpA.w;      // 远侧眼往鼻梁那边看时少走一点，不会只剩眼白
++  #endif
++  #ifdef K_EYE
++    transformed = eyeWarp(transformed);
++  #endif
+   #include <skinbase_vertex>
+   mat3 sm = mat3(1.);
+   #ifdef USE_SKINNING
+@@ -87,13 +136,27 @@
+   vN = mat3(modelMatrix) * (sm * nrm); vSb = _sb;
+   vec4 mv = modelViewMatrix * vec4(transformed, 1.);
+   #ifdef OUTLINE
+-    vOw = length(_on);
++    vOw = length(_on); float bk = _bk;
++    #ifdef K_EYE
++      float mid = (1. - smoothstep(.019, .033, abs(position.x))) * step(.05, position.z), nose = mid * smoothstep(1.352, 1.360, position.y) * (1. - smoothstep(1.402, 1.420, position.y)), prof = mid * smoothstep(1.300, 1.312, position.y) * (1. - smoothstep(1.47, 1.48, position.y)) * uProf.y;
++      bk = mix(bk, 1.2, nose * (1. - uProf.x)); vOw *= mix(1., uProf.x, nose);
++      vOw *= mix(1., smoothstep(.1, .3, vOw), mid * step(1.395, position.y) * uWarpA.w);                 // 半侧时鼻子只留鼻影，不再描第二道
++      if (position.x*uWarp.y > 0. && uGo.x > 0.) { float q = min(1., uGo.x*3.) * smoothstep(1.34, 1.36, position.y) * (1. - smoothstep(1.48, 1.49, position.y)) * smoothstep(.012, .020, abs(position.x)); vOw *= mix(1., smoothstep(uGo.y - .09, uGo.y - .02, atan(abs(transformed.x), transformed.z)), q); bk = mix(bk, max(bk, 1.2), q); }      // 眼睛滑走时那一带的皮肤挤在一起，不描线
++      vOw = mix(vOw, max(vOw, .95), prof) * (1. + 1.4*uProf.y*mid*(1. - smoothstep(.0025, .0065, abs(position.y - 1.3365)))); bk = mix(bk, position.y < 1.352 ? 1.6 : min(bk, .9), prof);
++    #endif
+     vec3 nv = normalize(mat3(viewMatrix) * vN + 1e-6);
+     // 近处等屏幕宽（画面高度的固定比例），远处等世界宽
+     float hh = -mv.z / projectionMatrix[1][1]; float t = max(min(uLineWorld, uLineMax * hh), min(uLineMin * hh, uLineWorld * 2.2)) * uLineW * vOw;
+-    nv.z = min(nv.z, .15); mv.xyz += normalize(nv) * t; mv.xyz *= 1. + (_bk * _bk * uLineBack + .0003 - uLinePush) / max(-mv.z, .05);         // 沿视线往后推，屏幕位置不变，侧脸轮廓的线才不会缩进皮肤里
++    nv.z = min(nv.z, .15); mv.xyz += normalize(nv) * t; mv.xyz *= 1. + (bk * bk * uLineBack + .0003 - uLinePush) / max(-mv.z, .05);         // 沿视线往后推，屏幕位置不变，侧脸轮廓的线才不会缩进皮肤里
+   #endif
+-  mv.xyz *= 1. - uPush / max(-mv.z, .05);
++  float uFarPush = 0.;
++  #ifdef K_BALL
++    if (position.x*uWarp.y > 0.) uFarPush = .0055*uWarpA.w*(1. - uGo.x)*(1. - min(1., uShut.x + uShut.y));                      // 侧转时远侧眼球略往前提，不被下眼皮斜着切掉一角
++  #endif
++  #ifdef K_STAMP
++    uFarPush = mix(uFarPush + .002*uProf.x, -.004, uLid);                    // 下眼皮抬起来时章不往前提，虹膜不会盖到下眼皮外面
++  #endif
++  mv.xyz *= 1. - (uPush + uGazePush*uGaze + uFarPush) / max(-mv.z, .05);
+   #ifdef K_COVER
+     mv.xyz *= 1. + smoothstep(0., .3, _cv) * .035 / max(-mv.z, .05);                        // 袖管、裤管里的皮肤往后让，不从布里顶出来
+   #endif
+@@ -131,7 +194,7 @@
+ float aas(float e, float x){ float w = max(fwidth(x)*.75, 1e-5); return smoothstep(e-w, e+w, x); }
+ vec4 outc(vec3 c, float a){ c = clamp(c, 0., 1.); return linearToOutputTexel(vec4(mix(pow((c+.055)/1.055, vec3(2.4)), c/12.92, vec3(lessThanEqual(c, vec3(.04045)))), a)); }
+ // 眼睛、睫毛、眉：镜头转到脑后（头部空间，离正前超过 120 度）就不画，远侧那只转过侧面一点就不画，免得从鬓发和脸的细缝里漏出一点黑
+-bool eyeBehind(){ return uCh.z < -.5 || dot(uCh.xz, vec2(sign(vRest.x)*.35, .94)) < -.45; }
++bool eyeBehind(){ return uCh.z < -.5 || (vRest.x*uCh.x < 0. && abs(uCh.x) > 1.85*max(uCh.z, 0.)) || dot(uCh.xz, vec2(sign(vRest.x)*.35, .94)) < -.45; }
+ // 屏幕空间投影：把自己往灯的方向挪一段，看那里有没有更靠前的头发
+ float shadowOf(float dist, float lo, float hi, float wantHair){
+   if (uPreOn < .5) return 0.;
+@@ -169,7 +232,7 @@
+ 
+ const FRAG = {
+   skin: /* glsl */`
+-varying vec3 vFc; varying vec3 vRN; uniform float uNeckLine; uniform sampler2D uFaceMap; uniform float uAz;
++varying vec3 vFc; varying vec3 vRN; uniform float uNeckLine; uniform sampler2D uFaceMap; uniform float uAz; uniform float uBlushK;
+ void main(){
+   // vFc = 脸红, 下颌线（用设计线，下巴底面和脖子一直在影里）, 是不是脸（耳朵为 0）
+   float sb = (vSb - .5) * 4.;
+@@ -188,7 +251,7 @@
+   float nl = aas(0., uNeckLine - vRest.y - .55*uLh.x*vRest.x + 6.*vRest.x*vRest.x) * aas(-.2, dot(normalize(vec2(vRest.x, vRest.z + .006)), normalize(uLh.xz + 1e-5)));
+   lit = max(lit, neck * nl);
+   float s = lit * (1. - shadowOf(.0085, .003, .075, .9));
+-  float bl = vFc.x * vFc.z;
++  float bl = min(vFc.x * vFc.z * uBlushK, 1.);                                  // uBlushK：腮红深浅，平时 1
+   vec3 c = mix(uDark * mix(vec3(1.), uBlush/uLit, bl*.45), mix(uLit, uBlush, bl), s);
+   gl_FragColor = outc(c, 1.);
+ }`,
+@@ -280,13 +343,15 @@
+   gl_FragColor = outc(c, 1.);
+ }`,
+   flat: /* glsl */`
+-uniform float uTakeShadow; uniform float uMouth; uniform float uEye; uniform float uFront; uniform float uKneeLine; uniform vec2 uKnee; uniform float uKneeY;
++uniform float uTakeShadow; uniform float uMouth; uniform float uEye; uniform float uCrease; uniform float uFront; uniform float uKneeLine; uniform vec2 uKnee; uniform float uKneeY;
+ void main(){ vec3 c = uLit;
+   if (uEye > .5 && eyeBehind()) discard;
++  if (uCrease > .5 && vRest.x*uCh.x < 0. && abs(vRest.x) > mix(.075, .022, smoothstep(45., 54., abs(degrees(atan(uCh.x, uCh.z)))))) discard;      // 远侧双眼皮线跟着眼睛一起收短
+   if (uFront > .5 && !gl_FrontFacing) discard;                              // 皮肤上的细线只从正面看得见
+   // 膝窝的两笔只在腿伸直时有，弯起来贴不住腿面
+   if (uKneeLine > .5 && abs(vRest.y - uKneeY) < .08 && (vRest.x > 0. ? uKnee.x : uKnee.y) > 32.) discard;
+   // 嘴线：转到侧面时远侧那半边往嘴中间收掉，不剩小黑点
++  if (uMouth > .5 && vRest.x*uCh.x < 0. && abs(degrees(atan(uCh.x, uCh.z))) > 40.) discard;
+   if (uMouth > .5 && vRest.x*uCh.x < 0. && abs(vRest.x) > mix(.017, .0, smoothstep(32., 47., abs(degrees(atan(uCh.x, uCh.z)))))) discard;
+   if (uTakeShadow > .5) c = mix(c, uDark, shadowOf(.0085, .003, .075, .9)); gl_FragColor = outc(c, 1.); }`,
+   iris: /* glsl */`
+@@ -297,7 +362,7 @@
+ void main(){
+   // 原图里鼻头那一小笔竖线：正面到半侧才有，转到侧面往中间缩短收掉（那时鼻梁有真的轮廓线）。鼻影在脸影阈值图里，不在这
+   if (abs(vSideFlag) > .5) discard;
+-  float yaw = abs(degrees(atan(-uCh.x, uCh.z)));
++  float yaw = abs(degrees(atan(-uCh.x, uCh.z))); if (yaw > 37.) discard;
+   if (abs(vRest.y - 1.3718) > .0032*(1.-smoothstep(27., 38., yaw))) discard; gl_FragColor = outc(uLit, 1.);
+ }`,
+   line: /* glsl */`
+@@ -311,7 +376,7 @@
+   const G = {                                                             // 所有材质共用
+     uL: { value: new THREE.Vector3(-.4, .6, .7).normalize() }, uLh: { value: new THREE.Vector3(0, .5, 1) }, uCh: { value: new THREE.Vector3(0, 0, 1) },
+     uPre: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uPreRes: { value: new THREE.Vector2(1, 1) }, uPxPerM: { value: 1 }, uPreOn: { value: 1 },
+-    uHeadZ: { value: 0 }, uFaceMap: { value: null }, uAz: { value: 0 }, uTerm: { value: opt.term ?? -.12 }, uTermBody: { value: opt.termBody ?? -.30 }, uRim: { value: opt.rim ?? .6 }, uHiLevel: { value: .47 }, uAo: { value: .36 }, uThrough: { value: .32 }, uThroughNow: { value: .32 }, uNeckLine: { value: 1.272 }, uKnee: { value: new THREE.Vector2(0, 0) }, uKneeY: { value: .453 }, uSeam: { value: 1.2661 },
++    uHeadZ: { value: 0 }, uFaceMap: { value: null }, uAz: { value: 0 }, uBlushK: { value: 1 }, uGaze: { value: 0 }, uGazeX: { value: 0 }, uLid: { value: 0 }, uShut: { value: new THREE.Vector2(0, 0) }, uWarp: { value: new THREE.Vector4(0, 1, .2, .762) }, uWarpA: { value: new THREE.Vector4(1.25, 0, 0, 0) }, uGo: { value: new THREE.Vector2(0, .7) }, uFaceR: { value: null }, uTilt: { value: new THREE.Vector3(0, 0, 1) }, uProf: { value: new THREE.Vector2(1, 0) }, uTerm: { value: opt.term ?? -.12 }, uTermBody: { value: opt.termBody ?? -.30 }, uRim: { value: opt.rim ?? .6 }, uHiLevel: { value: .47 }, uAo: { value: .36 }, uThrough: { value: .32 }, uThroughNow: { value: .32 }, uNeckLine: { value: 1.272 }, uKnee: { value: new THREE.Vector2(0, 0) }, uKneeY: { value: .453 }, uSeam: { value: 1.2661 },
+     uLineWorld: { value: opt.lineWorld ?? .0016 },                       // 世界线宽（米），原图三张量出来都是 1.2 到 2 毫米
+     uLineMax: { value: opt.lineMax ?? .0082 },                            // 线宽上限（画面半高的比例）
+     uLineMin: { value: 0 }, lineMin: opt.lineMin ?? .0017,             // 远看时线宽的下限（占画面高的比例，900 高约 1.5 像素）：原图全身线宽约占图高的千分之二，不随人变小
+@@ -322,9 +387,9 @@
+   let headBone = null; const headOff = new THREE.Vector3(0, .1, 0); const PRE = 1, headC = new THREE.Vector3(), V = new THREE.Vector3(), Q = new THREE.Quaternion();
+ 
+   function make(kind, s = {}, extra = {}, defines = {}) {
+-    const { lineMin, ...GU } = G, uni = { ...GU, uPush: { value: s.push || 0 }, ...extra };
++    const { lineMin, ...GU } = G, uni = { ...GU, uPush: { value: s.push || 0 }, uGazePush: { value: kind === 'iris' || s.spark ? .004 : 0 }, ...extra };
+     for (const [k, n] of [['uLit', s.lit || s.color], ['uDark', s.dark || s.shadow], ['uDeep', s.deep], ['uHi', s.hi], ['uBlush', s.blush], ['uEdge', s.edge]]) uni[k] = { value: col(n || '#ffffff') };
+-    const D = { ...defines }; if (kind === 'body') D.K_PN = D.K_COVER = 1; if (s.cover) D.K_COVER = 1; if (s.asHair) { D.K_HAIR = 1; D.K_UV = 1; } if (kind === 'skin') D.K_SKIN = 1; if (kind === 'hair') { D.K_HAIR = 1; D.K_UV = 1; } if (kind === 'iris') D.K_UV = 1; if (kind === 'nose') D.K_NOSE = 1;
++    const D = { ...defines }; if (s.warp) D.K_EYE = 1; if (s.ball) D.K_BALL = 1; if (s.warp && kind !== 'skin' && kind !== 'line' && kind !== 'pre') D.K_PART = 1; if (s.stamp) D.K_STAMP = 1; if (s.mouth) D.K_MLINE = 1; if (kind === 'iris' || s.spark) D.K_IRIS = 1; if (kind === 'body') D.K_PN = D.K_COVER = 1; if (s.cover) D.K_COVER = 1; if (s.asHair) { D.K_HAIR = 1; D.K_UV = 1; } if (kind === 'skin') D.K_SKIN = 1; if (kind === 'hair') { D.K_HAIR = 1; D.K_UV = 1; } if (kind === 'iris') D.K_UV = 1; if (kind === 'nose') D.K_NOSE = 1;
+     return new THREE.ShaderMaterial({ name: kind, uniforms: uni, defines: D, vertexShader: VERT, fragmentShader: FRAG_COMMON + FRAG[kind], toneMapped: false });
+   }
+   function clone(mesh, geo, mat, order) {                                  // 同骨架同形变的附加层（描边、预通道、透发）
+@@ -339,6 +404,16 @@
+     if (!o.length) return null;
+     const r = new THREE.BufferGeometry(); for (const k in g.attributes) r.setAttribute(k, g.attributes[k]); r.morphAttributes = g.morphAttributes; r.morphTargetsRelative = g.morphTargetsRelative; r.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(o) : new Uint16Array(o), 1)); return r;
+   }
++  // 眼区、鼻子轮廓随镜头角度的量。只看镜头在头部空间的方位，连续变化，不跳
++  const LIMB = [[0, 60], [20, 48.6], [30, 44], [35, 41.8], [40, 39.7], [45, 37.6], [50, 35.4], [55, 33.2], [60, 30.8], [65, 28.2], [90, 16]], ss = THREE.MathUtils.smoothstep, mix = THREE.MathUtils.lerp, D2R = Math.PI / 180;      // 各侧转角度下远侧轮廓在脸上的方位角
++  function viewWarp() {
++    const c = G.uCh.value, yaw = Math.atan2(c.x, c.z) / D2R, ay = Math.abs(yaw), pit = Math.asin(THREE.MathUtils.clamp(c.y, -1, 1)), pd = pit / D2R, sh = G.uShut.value, shut = Math.min(1, sh.x + sh.y);
++    let i = 1; while (i < LIMB.length - 1 && LIMB[i][0] < ay) i++; const [a0, l0] = LIMB[i - 1], [a1, l1] = LIMB[i], limb = mix(l0, l1, Math.min(1, (ay - a0) / (a1 - a0)));
++    const on = mix(ss(ay, 36, 44), ss(ay, 12, 30), shut), go = ss(ay + 3 * ss(-pd, 8, 22), 48.5, 59), out = mix(43.66, Math.min(43.66, limb + mix(2.2, 3, shut)), on);      // on：外角贴着轮廓收；go：整只眼往鼻梁后面滑进去
++    const zi = mix(11.46 + 4.5 * shut * on * ss(-pd, 8, 22), 4, go), zo = mix(out, 4.4, go), tilt = Math.tan(pit) * (pd > 0 ? .76 * ss(pd, 7, 20) : .5 * ss(-pd, 9, 24)), k = Math.hypot(c.x, c.z) || 1;
++    G.uWarp.value.set(on > 0 || go > 0 || tilt ? 1 : 0, c.x > 0 ? -1 : 1, zi * D2R, zo * D2R); G.uWarpA.value.set(mix(1, 1.22, Math.max(on, go)), on * (sh.y * .0045 - sh.x * .0035), mix(.55, .8, shut) * on, on); G.uGo.value.set(go, limb * D2R); G.uTilt.value.set(tilt, c.x / k, c.z / k);
++    G.uProf.value.set(Math.max(ss(ay, 48, 53), ss(ay, 42, 45) * ss(-pd, 10, 20)), ss(ay, 60, 67) * (1 - ss(ay, 118, 135)));
++  }
+   const api = {
+     uniforms: G, materials: {}, lines: [], target: rt,
+     apply(root, { head } = {}) {
+@@ -349,10 +424,12 @@
+         mesh.frustumCulled = false; mesh.renderOrder = ORDER[name] ?? 0; const g = mesh.geometry;
+         for (const a of ['_sb', '_bk']) if (!g.attributes[a]) g.setAttribute(a, new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(a === '_sb' ? .5 : .25), 1));
+         const ex = {}; if (s.kind === 'iris') { const t = mesh.material.map; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; t.needsUpdate = true; ex.uMap = { value: t }; }
+-        if (s.kind === 'flat') { ex.uTakeShadow = { value: s.shadow ? 1 : 0 }; ex.uMouth = { value: name === 'mline' ? 1 : 0 }; ex.uEye = { value: ['white', 'lidshade', 'spark', 'lash', 'crease', 'brow'].includes(name) ? 1 : 0 }; ex.uFront = { value: s.front ? 1 : 0 }; ex.uKneeLine = { value: s.knee ? 1 : 0 }; }
++        if (s.kind === 'flat') { ex.uTakeShadow = { value: s.shadow ? 1 : 0 }; ex.uMouth = { value: name === 'mline' ? 1 : 0 }; ex.uEye = { value: ['white', 'lidshade', 'spark', 'lash', 'crease', 'brow'].includes(name) ? 1 : 0 }; ex.uCrease = { value: name === 'crease' ? 1 : 0 }; ex.uFront = { value: s.front ? 1 : 0 }; ex.uKneeLine = { value: s.knee ? 1 : 0 }; }
+         const m = make(s.kind, s, ex, s.kind === 'cloth' && g.attributes._pn && name !== 'band' ? { K_PN: 1 } : {}); mesh.material = m; api.materials[name] = m;
+         if (['flat', 'iris', 'nose'].includes(s.kind) || name === 'ear') m.side = THREE.DoubleSide;
+         if (s.through) { m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.AlwaysStencilFunc; m.stencilZPass = THREE.ReplaceStencilOp; }
++        const sp = STAMP[name]; if (sp) { m.stencilWrite = true; m.stencilRef = m.stencilFuncMask = m.stencilWriteMask = sp[0]; if (sp[1]) { m.stencilFunc = THREE.AlwaysStencilFunc; m.stencilZPass = THREE.ReplaceStencilOp; } else { m.stencilFunc = THREE.EqualStencilFunc; if (sp[0] === 64) { m.depthFunc = THREE.AlwaysDepth; m.depthWrite = false; } } }
++        if (name === 'white') { const a = make('flat', { ...s, push: .004, stamp: 1 }, ex); a.side = THREE.DoubleSide; a.colorWrite = a.depthWrite = false; a.stencilWrite = true; a.stencilRef = a.stencilFuncMask = a.stencilWriteMask = 128; a.stencilFunc = THREE.AlwaysStencilFunc; a.stencilZPass = THREE.ReplaceStencilOp; clone(mesh, g, a, .5); }      // 章用稍微靠前的一份眼白盖，虹膜下缘压在下眼皮上的那一线也留着
+         if (s.kind === 'hair') {
+           m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.NotEqualStencilFunc;
+           const t = make('hair', s, {}, { THROUGH: 1 }); t.stencilWrite = true; t.stencilRef = 1; t.stencilFunc = THREE.EqualStencilFunc; t.stencilZPass = THREE.IncrementStencilOp;
+@@ -360,16 +437,17 @@
+         }
+         if (s.lineW) {
+           const lg = lineGeo(g); if (lg) {
+-            const l = make('line', { color: s.line, push: s.push, asHair: s.kind === 'hair', cover: s.kind === 'body' }, { uLineW: { value: s.lineW }, uLinePush: { value: s.linePush || 0 }, uLineBack: { value: s.lineBack || .0045 } }, { OUTLINE: 1 }); l.side = THREE.BackSide; api.lines.push(l); clone(mesh, lg, l, s.kind === 'hair' || name === 'band' ? 13 : 7);
++            const l = make('line', { color: s.line, push: s.push, warp: s.warp, asHair: s.kind === 'hair', cover: s.kind === 'body' }, { uLineW: { value: s.lineW }, uLinePush: { value: s.linePush || 0 }, uLineBack: { value: s.lineBack || .0045 } }, { OUTLINE: 1 }); l.side = THREE.BackSide; api.lines.push(l); clone(mesh, lg, l, s.kind === 'hair' || name === 'band' ? 13 : 7);
+           }
+         }
+-        if (['skin', 'body', 'hair', 'cloth'].includes(s.kind)) { const p = clone(mesh, g, make('pre', { asHair: s.kind === 'hair', cover: s.kind === 'body' }, { uId: { value: s.kind === 'hair' ? 1 : s.kind === 'cloth' && name !== 'band' ? .75 : .5 } }), 0); p.layers.set(PRE); }
++        if (['skin', 'body', 'hair', 'cloth'].includes(s.kind)) { const p = clone(mesh, g, make('pre', { warp: s.warp, asHair: s.kind === 'hair', cover: s.kind === 'body' }, { uId: { value: s.kind === 'hair' ? 1 : s.kind === 'cloth' && name !== 'band' ? .75 : .5 } }), 0); p.layers.set(PRE); }
+       }
+       return api;
+     },
+     async loadFace(url) {                                                  // 脸影阈值图：512×512 uint16
+       const a = new Uint16Array(await (await fetch(url)).arrayBuffer()), h = new Uint16Array(a.length); for (let i = 0; i < a.length; i++) h[i] = THREE.DataUtils.toHalfFloat(a[i] / 65535);
+       const t = new THREE.DataTexture(h, 512, 512, THREE.RedFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; G.uFaceMap.value = t;
++      const r = new THREE.DataTexture(Uint16Array.from(new Float32Array(await (await fetch(url.replace('face_shadow', 'face_radius'))).arrayBuffer()), x => THREE.DataUtils.toHalfFloat(x - .14)), 64, 48, THREE.RedFormat, THREE.HalfFloatType); r.minFilter = r.magFilter = THREE.LinearFilter; r.needsUpdate = true; G.uFaceR.value = r;
+     },
+     setLight(v) {                                                          // 世界空间，指向灯。灯属于场景，不要跟着镜头转
+       G.uL.value.copy(v).normalize(); },
+@@ -381,6 +459,7 @@
+         headBone.getWorldQuaternion(Q).invert(); G.uLh.value.copy(G.uL.value).applyQuaternion(Q); G.uAz.value = Math.atan2(G.uLh.value.x, G.uLh.value.z); const az = 1.3 * Math.tanh(Math.atan2(G.uLh.value.x, G.uLh.value.z) / 1.3), xz = Math.hypot(G.uLh.value.x, G.uLh.value.z); G.uLh.value.x = Math.sin(az) * xz; G.uLh.value.z = Math.cos(az) * xz;      // 灯绕到侧后方时脸影停在固定影形
+         const fl = Math.hypot(G.uLh.value.x, G.uLh.value.z) || 1; G.uLh.value.x /= fl; G.uLh.value.z /= fl; G.uLh.value.y /= fl;
+         G.uCh.value.setFromMatrixPosition(camera.matrixWorld).sub(headC).applyQuaternion(Q).normalize();
++        viewWarp();
+         G.uThroughNow.value = 1 - (1 - G.uThrough.value) * THREE.MathUtils.smoothstep(G.uCh.value.z, .25, .62);      // 转到侧面时头发恢复不透明
+       }
+       G.uPxPerM.value = G.uRes.value.y * .5 * camera.projectionMatrix.elements[5];
+--- ../web/viewer.js	2026-12-29 22:06:15.349942600 +0800
++++ web/viewer.js	2026-12-29 23:35:29.721403300 +0800
+@@ -1,5 +1,5 @@
+ // 看模型的页面：镜头、按钮、一点活气。渲染在 toon.js，身体动作在 motion.js，头发物理在 hair.js
+-// URL 参数：yaw pitch（镜头角度，度；yaw 负 = 看到她的左侧）expr=e_open… shot=1（截图模式，时间由外部推进）wind=0..1 light=度 low=1 dpr= dist= view=full|upper|face|hand act=idle|walk|… at=秒 rest=1（A 字静止姿势） wear=basetop,baseshorts（穿哪几件，空 = 不穿，身体也就不显示）
++// URL 参数：yaw pitch（镜头角度，度；yaw 负 = 看到她的左侧）expr=smile…（face.js 的表情名，或单个形变名）gaze=x,y 或 cam（看镜头）blink=0..1  shot=1（截图模式，时间由外部推进）wind=0..1 light=度 low=1 dpr= dist= view=full|upper|face|hand act=idle|walk|… at=秒 rest=1（A 字静止姿势） wear=basetop,baseshorts（穿哪几件，空 = 不穿，身体也就不显示）
+ import * as THREE from 'three';
+ import { OrbitControls } from './vendor/jsm/controls/OrbitControls.js';
+ import { createToon } from './toon.js';
+@@ -7,6 +7,7 @@
+ import { createBody, ACTIONS, SEAT, SIT } from './motion.js';
+ import { loadFirelily } from './load.js';
+ import { createWardrobe } from './wear.js';
++import { createFace, FACES } from './face.js';
+ 
+ const q = new URLSearchParams(location.search), num = (k, d) => q.has(k) && q.get(k) !== '' && isFinite(+q.get(k)) ? +q.get(k) : d, $ = id => document.getElementById(id);
+ const shot = q.get('shot') === '1', coarse = matchMedia('(pointer:coarse)').matches, low = q.has('low') ? q.get('low') === '1' : coarse && Math.min(screen.width, screen.height) < 820;
+@@ -30,7 +31,7 @@
+ const fitDist = (v = view) => { const a = innerWidth / innerHeight, V = VIEWS[v], pad = innerWidth < 640 ? 1.06 : 1; return Math.max(V.h * innerHeight / Math.max(200, innerHeight - barH()), V.w * pad / a) / Math.tan(camera.fov * D2R / 2); };
+ 
+ const S = { expr: q.get('expr') || '', wind: num('wind', 0), look: !shot, rest: q.get('rest') === '1', light: num('light', -28), life: !shot, acts: [], t: 0, blink: 0, nextBlink: 2.2, hy: 0, hp: 0, ey: 0, ep: 0, mx: 0, my: 0, saccT: 0, sx: 0, sy: 0 };
+-let hair, body, wardrobe, seat, ground, follow = new THREE.Vector3(), H0 = new THREE.Vector3(0, .8, .036), camTo = null, bones = {}, meshes = [], morphs = {}, ready = false; const w = { e_open: 0, e_quarter: 0, e_closed: 0, e_smile: 0 };
++let hair, body, wardrobe, seat, ground, follow = new THREE.Vector3(), H0 = new THREE.Vector3(0, .8, .036), camTo = null, bones = {}, meshes = [], morphs = {}, ready = false, face = null; const GZ = q.get('gaze'), GV = GZ && GZ !== 'cam' ? GZ.split(',').map(Number) : null;
+ const setMorph = (n, v) => { morphs[n] = v; for (const m of meshes) { const i = m.morphTargetDictionary[n]; if (i !== undefined) m.morphTargetInfluences[i] = v; } };
+ 
+ const load = async () => {
+@@ -41,7 +42,7 @@
+   body = createBody(root, RJ, CJ, setMorph); body.measure(wardrobe.bodies, await wardrobe.clothes());
+   seat = makeSeat(); scene.add(seat); toon.apply(seat); ground = makeGround(); scene.add(ground); body.onend = n => $('act').value = n;
+   resize(); const a0 = ACTIONS[q.get('act')] ? q.get('act') : 'idle'; body.play(a0, true); body.seek(num('at', 0)); $('act').value = a0; const V = VIEWS[view]; S.fit = fitDist();
+-  if (S.expr && !(S.expr in w)) S.expr = ''; if (S.expr) w[S.expr] = 1; $('expr').value = S.expr; ready = true; pose(0); scene.updateMatrixWorld(true); hair.reset(); viewC(view, target); setCam(num('yaw', V.yaw), num('pitch', V.pitch), num('dist', fitDist())); markView(); if (S.wind) setWind(S.wind); tick(0); window.fl.ready = true;
++  const names = new Set(); for (const m of meshes) for (const k in m.morphTargetDictionary) names.add(k); face = createFace({ setMorph, toon, names }); if (!FACES[S.expr] && !names.has(S.expr)) S.expr = ''; $('expr').value = S.expr; ready = true; pose(0); scene.updateMatrixWorld(true); hair.reset(); viewC(view, target); setCam(num('yaw', V.yaw), num('pitch', V.pitch), num('dist', fitDist())); markView(); if (S.wind) setWind(S.wind); tick(0); window.fl.ready = true;
+ };
+ // 坐下用的小凳：圆角方块，平时不显示
+ function makeSeat() {
+@@ -88,12 +89,13 @@
+   const st = P ? P.seat : 0; seat.visible = st > 0; S.seat = damp(S.seat || 0, st, 9, dt); if (shot && !dt) S.seat = st; seat.scale.setScalar(Math.max(.001, st ? S.seat : 0)); if (S.seat > .02 && !st) { seat.visible = true; seat.scale.setScalar(S.seat); }
+   const hp = bones.hips.position; ground.position.x = hp.x * .6; ground.position.z = .02 + (hp.z - H0.z) * .55; ground.scale.set(.78, 1, .62 + Math.abs(hp.z - H0.z) * .8);
+   if (S.life) { S.saccT -= dt; if (S.saccT < 0) { S.saccT = .8 + Math.random() * 2.6; S.sx = (Math.random() - .5) * 3; S.sy = (Math.random() - .5) * 2; } }
+-  const gx = clamp((S.ey + (S.life ? S.sx : 0)) / 26, -1, 1), gy = clamp((S.ep + (S.life ? S.sy : 0)) / 18, -1, 1);
+-  setMorph('g_left', Math.max(0, gx)); setMorph('g_right', Math.max(0, -gx)); setMorph('g_down', Math.max(0, gy)); setMorph('g_up', Math.max(0, -gy));
+-  // 表情过渡和眨眼
+-  for (const k in w) w[k] = shot ? +(k === S.expr) : damp(w[k], +(k === S.expr), 14, dt);
+-  let bl = 0; if (S.life) { S.nextBlink -= dt; if (S.nextBlink < 0) { S.blink = .001; S.nextBlink = Math.random() < .18 ? .32 : 2 + Math.random() * 4.2; } if (S.blink > 0) { S.blink += dt; const t = S.blink; bl = t < .07 ? t / .07 : t < .11 ? 1 : t < .25 ? 1 - smooth((t - .11) / .14) : 0; if (t >= .25) S.blink = 0; } }
+-  const ec = P ? P.eyes : 0; bl = Math.max(bl, ec); const open = 1 - bl * (1 - w.e_closed - w.e_smile); for (const k in w) setMorph(k, w[k] * (k === 'e_smile' || k === 'e_closed' ? 1 : open)); setMorph('e_closed', clamp(w.e_closed + (1 - open), 0, 1));
++  // 视线、表情、眨眼都交给 face.js
++  if (GV) face.look(GV[0], GV[1]); else if (GZ === 'cam' || S.cam) face.lookDir(toon.uniforms.uCh.value); else face.look(clamp((S.ey + (S.life ? S.sx : 0)) / 30, -1, 1), clamp(-(S.ep + (S.life ? S.sy : 0)) / 20, -1, 1));
++  if (face.name !== S.expr && face.name !== '*') face.set(S.expr);
++  let bl = num('blink', 0); if (S.life) { S.nextBlink -= dt; if (S.nextBlink < 0) { S.blink = .001; S.nextBlink = Math.random() < .18 ? .34 : 2 + Math.random() * 4.2; } if (S.blink > 0) { S.blink += dt; const t = S.blink; bl = t < .08 ? smooth(t / .08) : t < .12 ? 1 : t < .30 ? 1 - smooth((t - .12) / .18) : 0; if (t >= .30) S.blink = 0; } }      // 合得快、睁得慢
++  face.blink(Math.max(bl, P ? P.eyes : 0));
++  if (S.talk) { S.talkT = (S.talkT ?? 0) - dt; if (S.talkT <= 0) { const V = ['small', 'big', 'round', 'flat', 'small', 'sil', 'flat', 'small'], n = V[Math.random() * V.length | 0]; face.say(n, n === 'big' ? .45 + Math.random() * .35 : .6 + Math.random() * .4); S.talkT = .09 + Math.random() * .1; } }
++  face.update(dt, shot);
+ }
+ const L = new THREE.Vector3();
+ function light() { const a = S.light * D2R, e = 36 * D2R;            // 灯固定在场景里，不跟镜头
+@@ -115,7 +117,7 @@
+ for (const n of ['turn', 'nod', 'shake']) $(n).onclick = () => act(n);
+ tog('wind', v => setWind(v ? 1 : 0)); tog('look', v => S.look = v); tog('spin', v => ctl.autoRotate = v); tog('wire', wire);
+ for (const v in VIEWS) $('v_' + v).onclick = () => setView(v); $('act').onchange = e => body.play(e.target.value); $('more').onclick = () => { const v = document.body.classList.toggle('more'); $('more').setAttribute('aria-expanded', v); dispatchEvent(new Event('resize')); };
+-$('expr').onchange = e => S.expr = e.target.value; $('light').value = S.light; $('light').oninput = e => S.light = +e.target.value;
++$('expr').innerHTML = Object.entries(FACES).map(([k, f]) => `<option value="${k}">${f.label}</option>`).join('') + '<option value="e_closed">闭眼</option>'; $('expr').onchange = e => { S.expr = e.target.value; face.set(S.expr); }; tog('talk', v => { S.talk = v; if (!v) face.say(null); }); $('light').value = S.light; $('light').oninput = e => S.light = +e.target.value;
+ addEventListener('pointermove', e => { S.mx = e.clientX / innerWidth * 2 - 1; S.my = 1 - e.clientY / innerHeight * 2; }); document.addEventListener('pointerleave', () => { S.mx = S.my = 0; });
+ 
+ // 画质自适应：连续偏慢就降像素倍数，不改模型
+@@ -124,5 +126,5 @@
+     if (!q.has('dpr') && raw > .024 && raw < .2) { if (++slow > 45 && dpr > 1) { dpr = Math.max(1, dpr - .5); slow = 0; resize(); } } else if (raw < .2) slow = Math.max(0, slow - 1); }
+   requestAnimationFrame(loop);
+ };
+-window.fl = { THREE, S, scene, camera, renderer, toon, ctl, bones, get hair() { return hair; }, get body() { return body; }, get wardrobe() { return wardrobe; }, get seat() { return seat; }, setView, viewC, SIT, get walkSpeed() { return body.walkSpeed; }, get walkT() { return body.walkT; }, VIEWS, ACTIONS, get meshes() { return meshes; }, act, setWind, setCam, setMorph, tick, wire, fitDist, stat, low, ready: false, damp };
++window.fl = { THREE, S, scene, camera, renderer, toon, ctl, bones, get hair() { return hair; }, get body() { return body; }, get wardrobe() { return wardrobe; }, get seat() { return seat; }, get face() { return face; }, FACES, setView, viewC, SIT, get walkSpeed() { return body.walkSpeed; }, get walkT() { return body.walkT; }, VIEWS, ACTIONS, get meshes() { return meshes; }, act, setWind, setCam, setMorph, tick, wire, fitDist, stat, low, ready: false, damp };
+ load().then(() => { if (!shot) requestAnimationFrame(loop); }).catch(e => { console.error(e); fail('模型没有载入。请用启动命令打开页面，不要直接双击 index.html。'); });
+--- ../web/index.html	2026-12-29 22:06:15.415976200 +0800
++++ web/index.html	2026-12-29 23:35:29.726099000 +0800
+@@ -26,11 +26,11 @@
+ <div id="bar">
+   <div class="seg" role="group" aria-label="镜头"><button id="v_full" aria-pressed="true">全身</button><button id="v_upper" aria-pressed="false">上半身</button><button id="v_face" aria-pressed="false">脸</button><button id="v_hand" aria-pressed="false">手</button></div>
+   <label class="sl">动作<select id="act"><option value="idle">站立</option><option value="wave">挥手</option><option value="walk">走路</option><option value="sit">坐下</option><option value="stretch">伸懒腰</option><option value="back">背手</option><option value="fist">握拳</option><option value="open">张手</option></select></label>
+-  <label class="sl">表情<select id="expr"><option value="">默认</option><option value="e_open">睁大</option><option value="e_quarter">半眯</option><option value="e_closed">闭眼</option><option value="e_smile">笑</option></select></label>
++  <label class="sl">表情<select id="expr"></select></label>
+   <button id="more" aria-expanded="false" aria-controls="ext">更多</button>
+   <div id="ext"><button id="turn">转头</button><button id="nod">点头</button><button id="shake">甩头</button>
+   <button id="wind" aria-pressed="false">起风</button>
+-  <button id="look" aria-pressed="true">看向鼠标</button>
++  <button id="look" aria-pressed="true">看向鼠标</button><button id="talk" aria-pressed="false">说话</button>
+   <label class="sl">灯光<input id="light" type="range" min="-180" max="180" step="1" value="-28"></label>
+   <button id="spin" aria-pressed="false">自动旋转</button><button id="wire" aria-pressed="false">线框</button></div>
+ </div>
+--- ../web/tools/export.py	2026-12-29 22:34:53.443457900 +0800
++++ web/tools/export.py	2026-12-29 23:18:50.123992400 +0800
+@@ -7,7 +7,7 @@
+ from mathutils import Vector
+ H = os.path.dirname(os.path.abspath(__file__)); W = os.path.dirname(H); M = os.path.dirname(W)
+ while not os.path.exists(M+'/rig/rig.json'): M = os.path.dirname(M)
+-HEAD, HAIR, BONES = M+'/head/火莉莉_头.blend', M+'/hair/火莉莉_头发.blend', M+'/hair/bones.json'
++HEAD, HAIR, BONES = os.environ.get('FL_HEAD', M+'/head/火莉莉_头.blend'), M+'/hair/火莉莉_头发.blend', M+'/hair/bones.json'
+ NEW = M+'/body2/火莉莉_身体.blend'; BD = M+('/body2' if os.path.exists(NEW) else '/body')                      # 新身体做好了就用新的
+ BODY = os.environ.get('FL_BODY', NEW if BD.endswith('2') else M+'/body/火莉莉_素体.blend'); RIG = os.environ.get('FL_RIG', BD+'/rig.json' if os.path.exists(BD+'/rig.json') else M+'/rig/rig.json'); BD = os.path.dirname(BODY)      # 环境变量用来指定别的副本试导
+ WEAR_BLENDS = []                      # 以后别的衣服（水手服、裙子）各自的 blend 写在这里，要和身体同一套骨架

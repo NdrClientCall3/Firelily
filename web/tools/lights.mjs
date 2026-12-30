@@ -1,0 +1,7 @@
+// 脸影随灯：node tools/lights.mjs 输出.png [灯角,...] [yaw,...] [宽米] [高度]
+import fs from 'node:fs'; import { serve } from './serve.mjs'; import { browser } from './cdp.mjs';
+const [out, ls = '0,-15,-28,-45,-65,-90,-130', ys = '90,65,45,25,0,-25,-50,-80', wide = '.2', hy = '1.385'] = process.argv.slice(2), Y = ys.split(','), P = ls.split(','), N = 320;
+const s = await serve(0), b = await browser(), p = await b.page(`http://127.0.0.1:${s.address().port}/?shot=1&dpr=2&${process.env.Q || ''}`, N, N);
+await p.ev(`window.cv=document.createElement('canvas');cv.width=${N * Y.length};cv.height=${N * P.length};window.cx=cv.getContext('2d');0`);
+for (let j = 0; j < P.length; j++) for (let i = 0; i < Y.length; i++) await p.ev(`(()=>{fl.S.light=${P[j]};fl.setCam(${Y[i]},4,1);fl.tick(0);const T=fl.THREE,t=new T.Vector3(0,${hy},.07),d=fl.camera.position.clone().sub(new T.Vector3(0,1.425,.01)).normalize(),f0=fl.camera.fov;fl.camera.position.copy(t).addScaledVector(d,.6);fl.camera.fov=2*Math.atan(${wide}/1.2)*180/Math.PI;fl.camera.updateProjectionMatrix();fl.camera.lookAt(t);fl.toon.render(fl.scene,fl.camera);cx.drawImage(fl.renderer.domElement,${i * N},${j * N},${N},${N});fl.camera.fov=f0;cx.font='18px sans-serif';cx.fillText('L${P[j]} / ${Y[i]}',${i * N + 8},${j * N + 20})})()`);
+fs.writeFileSync(out, Buffer.from((await p.ev(`cv.toDataURL('image/png')`)).split(',')[1], 'base64')); if (p.logs.length) console.log(p.logs.join('\n').slice(0, 1200)); await b.close(); s.close(); process.exit(0);

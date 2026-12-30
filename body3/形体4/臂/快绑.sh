@@ -1,0 +1,3 @@
+cd G:/Firelily_game/model3d/body3/bind; A=G:/Firelily_game/model3d/body3/形体4/臂; export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=3 OPENBLAS_NUM_THREADS=3 FL_SRC=$A/试.blend FL_OUT=$A/绑 FL_DST=$A/绑/x.blend; PY=D:/apps/freecad/bin/python.exe
+D:/apps/blender/blender.exe -b --factory-startup --python read.py >/dev/null; $PY rig.py >/dev/null 2>&1; $PY attrs.py >/dev/null; $PY posefit.py >/dev/null; rm -f $FL_OUT/tmp/f_*.npz
+for j in "elbow 45" "elbow 90" "elbow 130" "up 10" "up 90" "wrist 60" "wrist -60"; do $PY fem.py $j | tail -1; done; $PY corr.py | grep el; $PY poses.py; cd $A; $PY 图.py 新 | grep -i error; echo 绑完

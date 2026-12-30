@@ -1,0 +1,14 @@
+{
+ "default": [
+  "basetop",
+  "baseshorts"
+ ],
+ "items": {
+  "basetop": {
+   "slot": "top"
+  },
+  "baseshorts": {
+   "slot": "bottom"
+  }
+ }
+}

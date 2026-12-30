@@ -1,0 +1,77 @@
+{
+ "说明": "裙子套装里的打底裤和裙子是同一个网格，网页只能整件穿脱，不提供单独开关",
+ "items": [
+  {
+   "name": "sailor_top",
+   "objects": [
+    "上衣",
+    "水手领",
+    "蝴蝶结"
+   ],
+   "hides_body": [
+    "basetop"
+   ],
+   "chains": "cloth_bones.json，parent chest（飘带、领后片）"
+  },
+  {
+   "name": "skirt_set",
+   "objects": [
+    "裙子套装"
+   ],
+   "includes": [
+    "skirt",
+    "shorts"
+   ],
+   "locked": true,
+   "hides_body": [
+    "baseshorts"
+   ],
+   "chains": "cloth_bones.json，parent hips",
+   "morphs": [
+    "half",
+    "lean",
+    "rise",
+    "sit"
+   ],
+   "morph_driver": "web/sit.js 的 sitWeights()"
+  },
+  {
+   "name": "footwear",
+   "objects": [
+    "短袜L",
+    "短袜R",
+    "皮鞋L",
+    "皮鞋R"
+   ],
+   "source": "shoes2/feet.npz",
+   "hides_body": [
+    "foot"
+   ],
+   "note": "左右鞋袜是一件，一起穿脱；由 shoes2/ 单独制作",
+   "lift_m": 0.01205,
+   "lift_note": "鞋底比脚底低这么多（米）：穿着时整个人（骨架根）抬高 lift_m，脱掉时放回 0"
+  },
+  {
+   "name": "basetop",
+   "objects": [
+    "白短袖"
+   ],
+   "note": "领口罗纹并在同一个物体里"
+  },
+  {
+   "name": "baseshorts",
+   "objects": [
+    "白短裤"
+   ],
+   "note": "腰头并在同一个物体里",
+   "morphs": [
+    "half",
+    "lean",
+    "rise",
+    "sit"
+   ],
+   "morph_driver": "web/sit.js 的 sitWeights()"
+  }
+ ],
+ "blend": "火莉莉_衣服_已绑定.blend（物体自定义属性 wear 就是这里的 name）"
+}

@@ -1,0 +1,7 @@
+// 近看鼻口：node tools/closeup.mjs 输出.png [yaw,yaw,...] [pitch,...] [宽米] [高度]
+import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { serve } from './serve.mjs'; import { browser } from './cdp.mjs';
+const [out, ys = '-70,-60,-50,-40,-31,-20,-10,0,31,50', ps = '0,20', wide = '.13', hy = '1.352'] = process.argv.slice(2), Y = ys.split(','), P = ps.split(','), N = 420;
+const s = await serve(0), b = await browser(), p = await b.page(`http://127.0.0.1:${s.address().port}/?shot=1&dpr=1&${process.env.Q || ''}`, N, N);
+await p.ev(`window.cv=document.createElement('canvas');cv.width=${N * Y.length};cv.height=${N * P.length};window.cx=cv.getContext('2d');0`);
+for (let j = 0; j < P.length; j++) for (let i = 0; i < Y.length; i++) await p.ev(`(()=>{fl.setCam(${Y[i]},${P[j]},1);const T=fl.THREE,t=new T.Vector3(0,${hy},.118),d=fl.camera.position.clone().sub(new T.Vector3(0,1.425,.01)).normalize();fl.camera.position.copy(t).addScaledVector(d,.45);fl.camera.fov=2*Math.atan(${wide}/.9)*180/Math.PI;fl.camera.updateProjectionMatrix();fl.camera.lookAt(t);fl.toon.render(fl.scene,fl.camera);cx.drawImage(fl.renderer.domElement,${i * N},${j * N},${N},${N});cx.font='20px sans-serif';cx.fillText('${Y[i]}/${P[j]}',${i * N + 8},${j * N + 24})})()`);
+fs.writeFileSync(out, Buffer.from((await p.ev(`cv.toDataURL('image/png')`)).split(',')[1], 'base64')); if (p.logs.length) console.log(p.logs.join('\n').slice(0, 800)); await b.close(); s.close(); process.exit(0);

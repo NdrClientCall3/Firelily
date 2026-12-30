@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>火莉莉</title><link rel="icon" href="data:,">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#F4F3F1;font:14px/1 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:#4a3b34}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(12px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:7px;justify-content:center;align-items:center;pointer-events:none}
+#bar button,#bar .sl{pointer-events:auto}
+#ext{display:contents}
+button,.sl{height:36px;box-sizing:border-box;border:1px solid #ddd6cf;border-radius:18px;background:#fffffff0;color:inherit;font:inherit;font-size:13px;padding:0 12px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+button:hover,.sl:hover{border-color:#b9aa9c}
+button[aria-pressed=true]{background:#5a4338;border-color:#5a4338;color:#fff}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #5a86c4;outline-offset:2px}
+.seg{display:inline-flex;pointer-events:auto}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:18px 0 0 18px;margin-left:0}.seg button:last-child{border-radius:0 18px 18px 0}
+.sl{cursor:default;color:#8a7b71}.sl select{border:0;background:none;color:#4a3b34;font:inherit;height:30px;cursor:pointer}.sl input{width:84px;accent-color:#5a4338}
+#more{display:none}
+[hidden]{display:none!important}
+#err{position:fixed;inset:0;display:none;place-items:center;padding:24px;text-align:center;line-height:1.7}
+#load{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;background:#F4F3F1;transition:opacity .45s;z-index:2}
+#load.done{opacity:0;pointer-events:none}
+#load b{font-size:20px;font-weight:600;letter-spacing:.16em;text-indent:.16em}
+#load i{display:block;position:relative;width:180px;height:8px;border-radius:4px;background:#e4ddd5;overflow:hidden}
+#load i u{position:absolute;inset:0;border-radius:4px;background:#EFD094;transform:translateX(-94%);transition:transform .9s cubic-bezier(.2,.7,.3,1)}
+#load i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#fff9,transparent);animation:sweep 1.3s linear infinite}
+#load span{font-size:13px;color:#8a7b71}
+@keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce){#load i::after{animation:none}}
+body.shot #bar,body.shot #load{display:none}
+@media(max-width:1180px){#more{display:inline-flex}#ext{display:none}body.more #ext{display:flex;order:-1;flex-basis:100%;flex-wrap:wrap;gap:6px;justify-content:center}body.more #more{background:#efe8e1}}
+@media(max-width:640px){#bar{gap:6px;padding-left:8px;padding-right:8px}.seg{flex-basis:100%;justify-content:center}.seg button{flex:0 1 76px;justify-content:center}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/jsm/"}}</script>
+</head><body>
+<div id="load" role="status"><b>火莉莉</b><i><u></u></i><span>加载中…</span></div>
+<canvas id="c"></canvas>
+<div id="bar">
+  <div class="seg" role="group" aria-label="镜头"><button id="v_full" aria-pressed="true">全身</button><button id="v_upper" aria-pressed="false">上半身</button><button id="v_face" aria-pressed="false">脸</button><button id="v_hand" aria-pressed="false">手</button></div>
+  <button id="reset" title="回到这个镜头的默认位置">复位</button>
+  <label class="sl">动作<select id="act"><option value="idle">站立</option><option value="wave">挥手</option><option value="walk">走路</option><option value="sit">坐下</option><option value="stretch">伸懒腰</option><option value="back">背手</option><option value="fist">握拳</option><option value="open">张手</option></select></label>
+  <label class="sl">表情<select id="expr"></select></label>
+  <label class="sl" id="wearbox" hidden>衣服<select id="wear"></select></label>
+  <button id="more" aria-expanded="false" aria-controls="ext">更多</button>
+  <div id="ext"><button id="turn">转头</button><button id="nod">点头</button><button id="shake">甩头</button>
+  <button id="wind" aria-pressed="false">起风</button>
+  <button id="look" aria-pressed="true">看着我</button><button id="talk" aria-pressed="false">说话</button>
+  <label class="sl">灯光<input id="light" type="range" min="-180" max="180" step="1" value="-28"></label>
+  <button id="spin" aria-pressed="false">自动旋转</button><button id="wire" aria-pressed="false">线框</button></div>
+</div>
+<div id="err"></div>
+<script type="module" src="./viewer.js"></script>
+</body></html>

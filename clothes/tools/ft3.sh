@@ -1,0 +1,2 @@
+cd "$(dirname "$0")"; export PYTHONUTF8=1; n=${1:-F_feet}; o=${2:-tmp/$n.png}; B="/d/apps/blender/blender.exe -b --factory-startup --python"; $B feet3.py -- $n 2>&1 | grep -E "鞋长|面数|Error|line [0-9]"; $B feet3.py -- $n toon 2>&1 | grep -E "Error|line [0-9]"
+cd ../tmp; /d/apps/freecad/bin/python.exe ../tools/sheet.py ../$o 470 正面=${n}g_0.png 半侧=${n}g_1.png 外侧=${n}g_2.png 内侧=${n}g_3.png 俯=${n}g_5.png "鞋底（只有鞋）=${n}g_底.png" NL 上色=${n}t_0.png 半侧=${n}t_1.png 外侧=${n}t_2.png 背面=${n}t_4.png 后半侧=${n}t_6.png "原图 03=ref03.png@425,745,125,85"

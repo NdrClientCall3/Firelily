@@ -1,0 +1,2 @@
+# 列出 / 结束自己启动的模拟进程（只认命令行里带自己脚本名的，再按进程号结束）：bash mine.sh [名字...]
+powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"name='blender.exe'\" | ? {\$_.CommandLine -match 'sim_(shirt|skirt|collar|bow)'} | % { \"\$(\$_.ProcessId) \$((\$_.CommandLine -split ' -- ')[1])\" }" | tr -d '\r' | while read p n r; do echo $p $n $r; for k in "$@"; do [ "$k" = "$n" ] && taskkill //F //PID $p; done; done

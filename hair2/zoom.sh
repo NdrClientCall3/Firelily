@@ -1,0 +1,3 @@
+# 局部放大：正面头带、缝口、发旋
+cd /g/Firelily_game/model3d/hair2
+node web/tools/peek.mjs tmp/z.png 900 700 3 '[["view=face&rest=1&dpr=2&yaw=0&pitch=0","fl.camera.zoom=2.3;fl.camera.updateProjectionMatrix();fl.ctl.target.set(-.06,1.55,.0);fl.camera.position.y+=.125;fl.camera.position.x-=.06;fl.camera.lookAt(fl.ctl.target);fl.tick(0)"],["view=face&rest=1&dpr=2&yaw=-35&pitch=2","fl.camera.zoom=2.3;fl.camera.updateProjectionMatrix();fl.camera.position.y-=.07;fl.camera.lookAt(.05,1.355,0);fl.tick(0)"],["view=face&rest=1&dpr=2&yaw=-60&pitch=35","fl.camera.zoom=2.2;fl.camera.updateProjectionMatrix();fl.camera.lookAt(0,1.57,0);fl.tick(0)"]]'

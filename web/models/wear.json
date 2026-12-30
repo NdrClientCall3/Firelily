@@ -1,0 +1,48 @@
+{
+ "default": [
+  "sailor_top",
+  "skirt_set",
+  "footwear"
+ ],
+ "sets": [
+  {
+   "id": "sailor",
+   "label": "水手服",
+   "items": [
+    "sailor_top",
+    "skirt_set",
+    "footwear"
+   ]
+  },
+  {
+   "id": "plain",
+   "label": "短袖短裤",
+   "items": [
+    "basetop",
+    "baseshorts"
+   ]
+  }
+ ],
+ "items": {
+  "sailor_top": {
+   "slot": "top",
+   "lift": 0.0
+  },
+  "basetop": {
+   "slot": "top",
+   "lift": 0.0
+  },
+  "baseshorts": {
+   "slot": "bottom",
+   "lift": 0.0
+  },
+  "footwear": {
+   "slot": "feet",
+   "lift": 0.01205
+  },
+  "skirt_set": {
+   "slot": "bottom",
+   "lift": 0.0
+  }
+ }
+}

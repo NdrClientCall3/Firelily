@@ -1,0 +1,3 @@
+#!/bin/bash
+# 用法 b.sh 脚本 参数...
+D:/apps/blender/blender.exe -b --factory-startup --python "$1" -- "${@:2}" 2>&1 | grep -vE '^(Fra|Saved| Time|$|Blender |Read)' | tail -40

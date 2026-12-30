@@ -1,0 +1,3 @@
+cd /g/Firelily_game/model3d/hair2
+Z='fl.camera.zoom=2.2;fl.camera.updateProjectionMatrix();'
+timeout 90 node web2/tools/peek.mjs tmp/z.png 700 600 3 "[[\"view=face&rest=1&dpr=2\",\"fl.setCam(-140,4,fl.fitDist());${Z}fl.camera.lookAt(.08,1.41,-.08);fl.tick(0)\"],[\"view=face&rest=1&dpr=2\",\"fl.setCam(-120,4,fl.fitDist());fl.tick(0)\"],[\"view=face&rest=1&dpr=2\",\"fl.setCam(-90,2,fl.fitDist());fl.tick(0)\"],[\"view=face&rest=1&dpr=2\",\"fl.setCam(140,4,fl.fitDist());${Z}fl.camera.lookAt(-.08,1.41,-.08);fl.tick(0)\"],[\"view=face&rest=1&dpr=2\",\"fl.setCam(0,2,fl.fitDist());${Z}fl.camera.lookAt(0,1.41,0);fl.tick(0)\"],[\"view=face&rest=1&dpr=2\",\"fl.setCam(-35,3,fl.fitDist());${Z}fl.camera.lookAt(.03,1.41,0);fl.tick(0)\"]]"
