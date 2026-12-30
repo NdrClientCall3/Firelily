@@ -1,0 +1,4 @@
+// 在视频页里执行一次，之后用 await S(起始秒, 张数, 间隔秒, 列数, 单格宽) 出拼图；await one(秒) 出单张大图
+window.cap=async(T,cols=6,w=480,q=.82)=>{const v=document.querySelector('video');v.pause();v.muted=true;const h=Math.round(w*v.videoHeight/v.videoWidth),c=document.createElement('canvas');c.width=w*cols;c.height=h*Math.ceil(T.length/cols);const x=c.getContext('2d');x.font='bold 18px sans-serif';for(let i=0;i<T.length;i++){v.currentTime=T[i];await new Promise(r=>{let d=0;const f=()=>{if(!d){d=1;setTimeout(r,90)}};v.addEventListener('seeked',f,{once:true});setTimeout(f,4000)});const X=(i%cols)*w,Y=Math.floor(i/cols)*h;x.drawImage(v,X,Y,w,h);x.fillStyle='#000';x.fillRect(X,Y,74,22);x.fillStyle='#ff0';x.fillText(T[i].toFixed(1),X+5,Y+17)}return c.toDataURL('image/jpeg',q)};
+window.S=(a,n=20,d=1,cols=5,w=560)=>cap(Array.from({length:n},(_,i)=>a+i*d),cols,w);
+window.one=t=>cap([t],1,1600,.9);

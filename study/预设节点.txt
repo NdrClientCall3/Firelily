@@ -1,0 +1,626 @@
+
+###### GROUP AOV法线输出
+ [组输出] NodeGroupOutput | 
+ [组输入] NodeGroupInput | 
+ [矢量变换.001] VectorTransform vector_type=NORMAL convert_from=WORLD convert_to=CAMERA | Vector<-[几何数据].Normal
+ [矢量运算] VectorMath operation=NORMALIZE | Vector<-[矢量变换.001].Vector
+ [几何数据] NewGeometry | 
+ [AOV 输出] OutputAOV | Color<-[矢量运算].Vector ; Value=1
+
+###### GROUP face
+ [组输出] NodeGroupOutput | Color<-[混合.001].Result
+ [组输入] NodeGroupInput | 
+ [RGB 曲线] RGBCurve | Fac=1 ; Color<-[组输入].基础色
+ [面部阴影阈值控制] Group GROUP=面部阴影阈值控制 | 
+ [混合.001] Mix blend_type=MIX data_type=RGBA | Factor<-[面部阴影阈值控制].Value ; A<-[混合.002].Result ; B<-[混合.003].Result
+ [群组] Group GROUP=边缘光mask muted | Lighting=(0,0,0,1) ; Value=1
+ [群组.001] Group GROUP=lighting muted | ILMClothes=(0.8,0.8,0.8,1)
+ [色相/饱和度/明度] HueSaturation | Hue=0.5 ; Saturation=1 ; Value=2.8 ; Fac=1 ; Color<-[RGB 曲线].Color
+ [混合.002] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[色相/饱和度/明度].Color ; B=(0.798,0.643,0.555,1)
+ [混合.003] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[色相/饱和度/明度].Color ; B=(0.472,0.201,0.156,1)
+
+###### GROUP Hair
+ [组输出] NodeGroupOutput | Color<-[混合.009].Result
+ [RGB 曲线.001] RGBCurve | Fac=1 ; Color<-[组输入].基础色
+ [色相/饱和度/明度.001] HueSaturation | Hue=0.5 ; Saturation=1 ; Value=3.4 ; Fac=1 ; Color<-[混合.007].Result
+ [混合.007] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[RGB 曲线.001].Color ; B=(1,1,1,1)
+ [Math] Math operation=GREATER_THAN | Value<-[ILMHair].B ; Value=0.1
+ [Math.004] Math operation=MULTIPLY | Value<-[Math.001].Value ; Value<-[Math.002].Value
+ [Math.001] Math operation=MULTIPLY | Value<-[Matcap].Color ; Value=1.5
+ [Math.003] Math operation=MULTIPLY | Value<-[Math].Value ; Value<-[Math.004].Value
+ [Math.002] Math operation=GREATER_THAN | Value<-[群组.001].Value ; Value=0.99
+ [混合.001] Mix blend_type=MIX data_type=RGBA | Factor<-[Math.003].Value ; A<-[色相/饱和度/明度].Color ; B<-[混合.006].Result
+ [色相/饱和度/明度] HueSaturation | Hue=0.5 ; Saturation=1 ; Value=2.5 ; Fac=1 ; Color<-[混合.007].Result
+ [混合.006] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[色相/饱和度/明度.001].Color ; B=(1,1,1,1)
+ [Matcap] Group GROUP=Matcap | 
+ [ILMHair] Group GROUP=ILMHair | ILMhair<-[组输入].ILMhair
+ [组输入] NodeGroupInput | 
+ [混合.002] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[混合.001].Result ; B<-[RampHair].Color
+ [Math.006] Math operation=SUBTRACT | Value=1 ; Value<-[Math.005].Value
+ [Math.005] Math operation=MULTIPLY | Value<-[ILMHair].G ; Value=5
+ [混合.009] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[混合.002].Result ; B<-[混合.008].Result
+ [混合.008] Mix blend_type=MULTIPLY data_type=RGBA | Factor<-[Math.006].Value ; A=(1,1,1,1) ; B=(0.53,0.38,0.376,1)
+ [群组] Group GROUP=边缘光mask | Lighting<-[群组.001].Value ; Value=1
+ [群组.001] Group GROUP=lighting | ILMClothes<-[组输入].ILMhair
+ [合并 XYZ] CombineXYZ | X<-[Map Range].Result ; Y<-[昼夜控制].Value ; Z=0
+ [Map Range] MapRange data_type=FLOAT interpolation_type=LINEAR | Value<-[群组.001].Value ; From Min=0 ; From Max=1 ; To Min=0.4 ; To Max=1
+ [Value] Value | 
+ [昼夜控制] Group GROUP=昼夜控制 | Value<-[Value].Value
+ [RampHair] Group GROUP=RampHair | Vector<-[合并 XYZ].Vector
+
+###### GROUP ILMclothes
+ [组输入.001] NodeGroupInput | 
+ [组输出] NodeGroupOutput | R<-[分离 RGB].Red ; G<-[分离 RGB].Green ; B<-[分离 RGB].Blue ; Alpha<-[组输入.001].ILMAlpha
+ [分离 RGB] SeparateColor | Color<-[组输入.001].ILMClothes
+
+###### GROUP ILMHair
+ [分离 RGB] SeparateColor | Color<-[组输入].ILMhair
+ [组输出] NodeGroupOutput | R<-[分离 RGB].Red ; G<-[分离 RGB].Green ; B<-[分离 RGB].Blue
+ [组输入] NodeGroupInput | 
+
+###### GROUP ILMskin
+ [组输出] NodeGroupOutput | R<-[分离 RGB].Red ; G<-[分离 RGB].Green ; B<-[分离 RGB].Blue ; Alpha<-[运算].Value
+ [分离 RGB] SeparateColor | Color<-[组输入.001].ILMClothes
+ [组输入.001] NodeGroupInput | 
+ [运算] Math operation=MULTIPLY_ADD | Value<-[组输入.001].ILMAlpha ; Value=0.5 ; Value=0.5
+
+###### GROUP lighting
+ [矢量运算.001] VectorMath operation=DOT_PRODUCT | Vector<-[矢量运算.004].Vector ; Vector<-[矢量运算.003].Vector
+ [矢量运算.003] VectorMath operation=NORMALIZE | Vector<-[合并 XYZ.002].Vector
+ [矢量运算.004] VectorMath operation=NORMALIZE | Vector<-[几何数据].Normal
+ [几何数据] NewGeometry | 
+ [合并 XYZ] CombineXYZ | X=-0.5741 ; Y=-0.07179 ; Z=0.126
+ [矢量旋转] VectorRotate | Vector<-[合并 XYZ.001].Vector ; Center=(0,0,0) ; Rotation<-[合并 XYZ].Vector
+ [分离 XYZ] SeparateXYZ | Vector<-[矢量变换].Vector
+ [合并 XYZ.002] CombineXYZ | X<-[分离 XYZ].X ; Y<-[分离 XYZ].Y ; Z<-[分离 XYZ].Z
+ [合并 XYZ.001] CombineXYZ | X=0 ; Y=-1 ; Z=0
+ [矢量变换] VectorTransform vector_type=VECTOR convert_from=WORLD convert_to=OBJECT | Vector<-[矢量旋转].Vector
+ [组输入] NodeGroupInput | 
+ [群组.001] Group GROUP=ILMskin | ILMClothes<-[组输入].ILMClothes ; ILMAlpha=0.5
+ [运算.009] Math operation=POWER | Value<-[运算.010].Value ; Value=2
+ [运算.010] Math operation=MULTIPLY_ADD | Value<-[混合.001].Result ; Value=0.5 ; Value=0.5
+ [混合.001] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[运算.004].Value ; B<-[矢量运算.001].Value
+ [群组] Group GROUP=是否使用漫射 | 
+ [混合] Mix blend_type=MIX data_type=RGBA | Factor<-[群组].值 ; A<-[映射范围.001].Result ; B<-[映射范围.002].Result
+ [映射范围.001] MapRange data_type=FLOAT interpolation_type=LINEAR | Value<-[运算.006].Value ; From Min=0 ; From Max=1 ; To Min=0 ; To Max=1
+ [漫射 BSDF] BsdfDiffuse | Color=(0.8,0.8,0.8,1) ; Roughness=0 ; Normal=(0,0,0)
+ [Shader --> RGB] ShaderToRGB | Shader<-[漫射 BSDF].BSDF
+ [混合.002] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[运算.004].Value ; B<-[Shader --> RGB].Color
+ [运算.003] Math operation=MULTIPLY_ADD | Value<-[混合.002].Result ; Value=0.5 ; Value=0.5
+ [运算.006] Math operation=ADD | Value<-[运算.009].Value ; Value<-[运算.002].Value
+ [值(明度).001] Value | 
+ [值(明度)] Value | 
+ [运算.001] Math operation=SUBTRACT | Value<-[值(明度)].Value ; Value<-[值(明度).001].Value
+ [运算.002] Math operation=MULTIPLY | Value<-[运算.001].Value ; Value=5
+ [运算.005] Math operation=MULTIPLY | Value<-[运算.001].Value ; Value=2.5
+ [运算.007] Math operation=ADD | Value<-[运算.003].Value ; Value<-[运算.005].Value
+ [映射范围.002] MapRange data_type=FLOAT interpolation_type=LINEAR | Value<-[运算.007].Value ; From Min=0 ; From Max=1 ; To Min=0 ; To Max=1
+ [运算.004] Math operation=MULTIPLY | Value<-[群组.001].G ; Value=5
+ [组输出] NodeGroupOutput | Value<-[混合].Result
+
+###### GROUP Matcap
+ [纹理坐标.001] TexCoord | 
+ [矢量变换] VectorTransform vector_type=NORMAL convert_from=OBJECT convert_to=CAMERA | Vector<-[纹理坐标.001].Normal
+ [映射.001] Mapping vector_type=POINT | Vector<-[矢量变换].Vector ; Location=(0.5,0.5,0) ; Rotation=(0,0,0) ; Scale=(0.5,0.5,1)
+ [组输出] NodeGroupOutput | Color<-[图像纹理.001].Color
+ [图像纹理.001] TexImage IMG=hair_s.bmp.001 | Vector<-[映射.001].Vector
+ [组输入] NodeGroupInput | 
+
+###### GROUP Matcap.body
+ [映射.001] Mapping vector_type=POINT | Vector<-[矢量变换].Vector ; Location=(0.5,0.5,0) ; Rotation=(0,0,0) ; Scale=(0.5,0.5,1)
+ [组输出] NodeGroupOutput | Color<-[图像纹理.001].Color
+ [矢量变换] VectorTransform vector_type=NORMAL convert_from=OBJECT convert_to=CAMERA | Vector<-[纹理坐标.001].Normal
+ [纹理坐标.001] TexCoord | 
+ [组输入] NodeGroupInput | 
+ [图像纹理.001] TexImage IMG=matcapout.tga.001 | Vector<-[映射.001].Vector
+
+###### GROUP Matcap.body2
+ [纹理坐标.001] TexCoord | 
+ [矢量变换] VectorTransform vector_type=NORMAL convert_from=OBJECT convert_to=CAMERA | Vector<-[纹理坐标.001].Normal
+ [映射.001] Mapping vector_type=POINT | Vector<-[矢量变换].Vector ; Location=(0.5,0.5,0) ; Rotation=(0,0,0) ; Scale=(0.4,0.4,1)
+ [组输出] NodeGroupOutput | Color<-[图像纹理.001].Color
+ [图像纹理.001] TexImage IMG=hair_s.bmp.001 | Vector<-[映射.001].Vector
+ [组输入] NodeGroupInput | 
+
+###### GROUP MMDEdgePreview
+ [Group Input] NodeGroupInput | 
+ [Group Output] NodeGroupOutput | Shader<-[Mix Shader].Shader
+ [Mix] Mix blend_type=MIX data_type=RGBA muted | Factor=0.5 ; A<-[Group Input].Color ; B=(0.5,0.5,0.5,1)
+ [Light Path] LightPath | 
+ [Geometry] NewGeometry | 
+ [Math] Math operation=MAXIMUM muted | Value<-[Light Path].Is Camera Ray ; Value<-[Light Path].Is Glossy Ray
+ [Math.001] Math operation=GREATER_THAN | Value<-[Math].Value ; Value<-[Geometry].Backfacing
+ [Math.002] Math operation=MULTIPLY | Value<-[Math.001].Value ; Value<-[Group Input].Alpha
+ [Transparent BSDF] BsdfTransparent | Color=(1,1,1,1)
+ [Background] Background | Color<-[Mix].Result ; Strength=1
+ [Mix Shader] MixShader | Fac<-[Math.002].Value ; Shader<-[Transparent BSDF].BSDF ; Shader<-[Background].Background
+
+###### GROUP ramp
+ [合并 XYZ] CombineXYZ | X<-[映射范围.005].Result ; Y<-[昼夜控制].Value ; Z=0
+ [昼夜控制] Group GROUP=昼夜控制 | Value<-[Math].Value
+ [Math] Math operation=MULTIPLY_ADD | Value<-[组输入].Lightmap.A ; Value=0.5 ; Value=0.5
+ [组输入] NodeGroupInput | 
+ [映射范围.005] MapRange data_type=FLOAT interpolation_type=LINEAR | Value<-[组输入].光照 ; From Min=0 ; From Max=1 ; To Min=0.2 ; To Max=1
+ [组输出] NodeGroupOutput | Color<-[混合.012].Result
+ [Image Texture.001] TexImage IMG=Avatar_Girl_Bow_Yoimiya_Tex_Body_Shadow_Ramp #2008304.tga.001 | Vector<-[合并 XYZ].Vector
+ [映射] Mapping vector_type=POINT | Vector<-[合并 XYZ].Vector ; Location=(0,0,0) ; Rotation=(0,0,0) ; Scale=(1,1,1)
+ [分离 XYZ] SeparateXYZ | Vector<-[映射].Vector
+ [颜色渐变] ValToRGB RAMP CONSTANT 0.000:(0,0,0,1); 0.999:(1,1,1,1) | Fac<-[分离 XYZ].X
+ [混合.012] Mix blend_type=MIX data_type=RGBA | Factor<-[颜色渐变].Color ; A<-[Image Texture.001].Color ; B<-[混合.013].Result
+ [值(明度)] Value | 
+ [混合.013] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[Image Texture.001].Color ; B<-[值(明度)].Value
+
+###### GROUP ramp.发饰
+ [混合.007] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[组输入].光照 ; B<-[运算].Value
+ [映射范围.003] MapRange data_type=FLOAT interpolation_type=LINEAR | Value<-[混合.006].Result ; From Min=0 ; From Max=1 ; To Min=0 ; To Max=0.999
+ [混合.006] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[组输入].光照 ; B<-[混合].Result
+ [混合.005] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[组输入].光照 ; B<-[混合.001].Result
+ [映射范围.001] MapRange data_type=FLOAT interpolation_type=LINEAR | Value<-[混合.004].Result ; From Min=0 ; From Max=1 ; To Min=0 ; To Max=0.999
+ [混合.004] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[组输入].光照 ; B<-[混合.002].Result
+ [混合.003] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[组输入].光照 ; B<-[运算.007].Value
+ [映射范围] MapRange data_type=FLOAT interpolation_type=LINEAR | Value<-[混合.003].Result ; From Min=0 ; From Max=1 ; To Min=0 ; To Max=0.999
+ [运算.013] Math operation=ADD | Value<-[运算.008].Value ; Value<-[运算.009].Value
+ [运算.014] Math operation=ADD | Value<-[运算.010].Value ; Value<-[运算.011].Value
+ [运算.015] Math operation=ADD | Value<-[运算.013].Value ; Value<-[运算.014].Value
+ [混合.008] Mix blend_type=SCREEN data_type=RGBA | Factor=1 ; A<-[映射范围.004].Result ; B<-[映射范围.003].Result
+ [混合.009] Mix blend_type=SCREEN data_type=RGBA | Factor=1 ; A<-[映射范围.001].Result ; B<-[映射范围].Result
+ [混合.010] Mix blend_type=SCREEN data_type=RGBA | Factor=1 ; A<-[混合.008].Result ; B<-[混合.009].Result
+ [混合.011] Mix blend_type=SCREEN data_type=RGBA | Factor=1 ; A<-[混合.010].Result ; B<-[映射范围.002].Result
+ [运算.008] Math operation=MULTIPLY | Value<-[运算].Value ; Value=0.85
+ [运算.009] Math operation=MULTIPLY | Value<-[混合].Result ; Value=0.85
+ [运算.011] Math operation=MULTIPLY | Value<-[混合.002].Result ; Value=0.95
+ [运算.012] Math operation=MULTIPLY | Value<-[运算.007].Value ; Value=0.95
+ [混合] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[运算.001].Value ; B<-[运算.002].Value
+ [运算.001] Math operation=GREATER_THAN | Value<-[组输入].Lightmap.A ; Value<-[组输入].采样2  大于
+ [运算.002] Math operation=LESS_THAN | Value<-[组输入].Lightmap.A ; Value<-[组输入].采样2  小于
+ [运算.003] Math operation=GREATER_THAN | Value<-[组输入].Lightmap.A ; Value<-[组输入].采样3  大于
+ [运算.004] Math operation=LESS_THAN | Value<-[组输入].Lightmap.A ; Value<-[组输入].采样3  小于
+ [混合.001] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[运算.003].Value ; B<-[运算.004].Value
+ [混合.002] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[运算.005].Value ; B<-[运算.006].Value
+ [运算.006] Math operation=LESS_THAN | Value<-[组输入].Lightmap.A ; Value<-[组输入].采样4  小于
+ [运算.005] Math operation=GREATER_THAN | Value<-[组输入].Lightmap.A ; Value<-[组输入].采样4  大于
+ [运算.007] Math operation=LESS_THAN | Value<-[组输入].Lightmap.A ; Value<-[组输入].采样5  小于
+ [映射范围.004] MapRange data_type=FLOAT interpolation_type=LINEAR | Value<-[混合.007].Result ; From Min=0 ; From Max=1 ; To Min=0 ; To Max=0.998
+ [映射范围.002] MapRange data_type=FLOAT interpolation_type=LINEAR | Value<-[混合.005].Result ; From Min=0.45 ; From Max=1 ; To Min=0 ; To Max=0.999
+ [合并 XYZ] CombineXYZ | X<-[混合.011].Result ; Y<-[运算.016].Value ; Z=0
+ [组输入] NodeGroupInput | 
+ [运算] Math operation=GREATER_THAN | Value<-[组输入].Lightmap.A ; Value<-[组输入].采样1  大于
+ [运算.010] Math operation=MULTIPLY | Value<-[混合.001].Result ; Value=0.85
+ [颜色渐变] ValToRGB RAMP LINEAR 0.999:(0,0,0,1); 1.000:(1,1,1,1) | Fac<-[分离 XYZ].X
+ [映射] Mapping vector_type=POINT | Vector<-[合并 XYZ].Vector ; Location=(0,0,0) ; Rotation=(0,0,0) ; Scale=(1,1,1)
+ [分离 XYZ] SeparateXYZ | Vector<-[映射].Vector
+ [运算.016] Math operation=ADD | Value<-[运算.015].Value ; Value<-[运算.012].Value
+ [组输出] NodeGroupOutput | Color<-[Image Texture].Color
+ [混合.012] Mix blend_type=MIX data_type=RGBA | Factor<-[颜色渐变].Color ; A<-[Image Texture].Color ; B=(1,1,1,1)
+ [Image Texture] TexImage IMG=Avatar_Girl_Bow_Yoimiya_Tex_Hair_Shadow_Ramp.tga | Vector<-[合并 XYZ].Vector
+
+###### GROUP RampClothes
+ [组输入] NodeGroupInput | 
+ [映射] Mapping vector_type=POINT | Vector<-[组输入].Vector ; Location=(0,0,0) ; Rotation=(0,0,0) ; Scale=(1,1,1)
+ [分离 XYZ] SeparateXYZ | Vector<-[映射].Vector
+ [颜色渐变] ValToRGB RAMP CONSTANT 0.000:(0,0,0,1); 0.998:(1,1,1,1) | Fac<-[分离 XYZ].X
+ [值(明度)] Value | 
+ [组输出] NodeGroupOutput | Color<-[混合.012].Result ; Alpha=0
+ [图像纹理.002] TexImage IMG=Avatar_Girl_Bow_Yoimiya_Tex_Body_Shadow_Ramp #2008304.tga | Vector<-[组输入].Vector
+ [混合.012] Mix blend_type=MIX data_type=RGBA | Factor<-[颜色渐变].Color ; A<-[RGB Curves].Color ; B<-[混合.013].Result
+ [混合.013] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[图像纹理.002].Color ; B<-[值(明度)].Value
+ [RGB Curves] RGBCurve | Fac=1 ; Color<-[图像纹理.002].Color
+
+###### GROUP RampHair
+ [组输入] NodeGroupInput | 
+ [组输出] NodeGroupOutput | Color<-[混合.012].Result ; Alpha=0
+ [Image Texture.001] TexImage IMG=Avatar_Girl_Bow_Yoimiya_Tex_Hair_Shadow_Ramp.tga | Vector<-[组输入].Vector
+ [RGB 曲线] RGBCurve | Fac=1 ; Color<-[Image Texture.001].Color
+ [映射.001] Mapping vector_type=POINT | Vector<-[组输入].Vector ; Location=(0,0,0) ; Rotation=(0,0,0) ; Scale=(1,1,1)
+ [分离 XYZ.001] SeparateXYZ | Vector<-[映射.001].Vector
+ [颜色渐变.001] ValToRGB RAMP CONSTANT 0.000:(0,0,0,1); 0.999:(1,1,1,1) | Fac<-[分离 XYZ.001].X
+ [混合.012] Mix blend_type=MIX data_type=RGBA | Factor<-[颜色渐变.001].Color ; A<-[RGB 曲线].Color ; B<-[混合.013].Result
+ [混合.013] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[Image Texture.001].Color ; B<-[值(明度)].Value
+ [值(明度)] Value | 
+
+###### GROUP skin
+ [组输入] NodeGroupInput | 
+ [RGB 曲线] RGBCurve | Fac=1 ; Color<-[组输入].基础色
+ [群组.003] Group GROUP=lighting | ILMClothes<-[组输入].ILMClothes
+ [群组] Group GROUP=边缘光mask | Lighting<-[群组.003].Value ; Value=1
+ [色相/饱和度/明度] HueSaturation | Hue=0.5 ; Saturation=1 ; Value=1.6 ; Fac=1 ; Color<-[RGB 曲线].Color
+ [合并 XYZ] CombineXYZ | X<-[映射范围].Result ; Y<-[昼夜控制].Value ; Z=0
+ [Value] Value | 
+ [昼夜控制] Group GROUP=昼夜控制 | Value<-[Value].Value
+ [映射范围] MapRange data_type=FLOAT interpolation_type=LINEAR | Value<-[群组.003].Value ; From Min=0 ; From Max=1 ; To Min=0 ; To Max=1
+ [组输出] NodeGroupOutput | Color<-[混合].Result ; Alpha<-[组输入].Alpha
+ [混合] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[色相/饱和度/明度].Color ; B<-[群组.001].Color
+ [群组.001] Group GROUP=RampClothes | Vector<-[合并 XYZ].Vector
+
+###### GROUP 发饰
+ [组输入] NodeGroupInput | 
+ [群组.003] Group GROUP=边缘光mask | Lighting=(0,0,0,1) ; Value=1
+ [组输出] NodeGroupOutput | Color<-[混合.004].Result
+ [混合.004] Mix blend_type=MIX data_type=RGBA | Factor<-[群组.005].Alpha ; A<-[混合.001].Result ; B<-[群组.005].Color
+ [色相/饱和度/明度] HueSaturation | Hue=0.5 ; Saturation=1 ; Value=1.6 ; Fac=1 ; Color<-[RGB 曲线].Color
+ [混合.002] Mix blend_type=MULTIPLY data_type=RGBA | Factor=0.2 ; A<-[群组.001].Value ; B<-[颜色渐变].Color
+ [群组.005] Group GROUP=金属 | lightmap<-[组输入].ILMClothes ; 高光<-[群组.006].Value ; 基础色<-[RGB 曲线].Color ; 光照=0.5 ; 高光偏色=(0.93,0.806,0.602,1)
+ [群组.002] Group GROUP=ILMclothes | ILMClothes<-[组输入].ILMClothes ; ILMAlpha<-[组输入].ILMAlpha
+ [RGB 曲线] RGBCurve | Fac=1 ; Color<-[组输入].基础色
+ [颜色渐变] ValToRGB RAMP CONSTANT 0.000:(0.134,0.111,0.104,1); 0.066:(1,1,1,1) | Fac<-[群组.002].G
+ [群组.001] Group GROUP=lighting | ILMClothes<-[组输入].ILMClothes
+ [混合] Mix blend_type=MULTIPLY data_type=RGBA | Factor=0.6 ; A<-[色相/饱和度/明度].Color ; B<-[混合.002].Result
+ [混合.001] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[混合].Result ; B<-[群组].Color
+ [群组.006] Group GROUP=高光 | 高光粗糙度=0.5 ; 高光强度=10 ; Normal<-[合并 RGB].Color
+ [图像纹理] TexImage IMG=Avatar_Girl_Bow_Faruzan_Tex_Hair_Normalmap.png | Vector=(0,0,0)
+ [分离 RGB] SeparateColor | Color<-[图像纹理].Color
+ [合并 RGB] CombineColor | Red<-[分离 RGB].Red ; Green<-[分离 RGB].Green ; Blue=1
+ [群组] Group GROUP=ramp.发饰 | 光照<-[群组.001].Value ; Lightmap.A<-[群组.002].Alpha ; 采样1  大于=0.65 ; 采样2  大于=0.7 ; 采样2  小于=0.8 ; 采样3  大于=0.45 ; 采样3  小于=0.65 ; 采样4  大于=0.25 ; 采样4  小于=0.45 ; 采样5  小于=0.05
+
+###### GROUP 屏幕空间等宽边缘光
+ [组输出] NodeGroupOutput | Image<-[曝光度].Image
+ [预览器] CompositorNodeViewer | Image<-[混合].Result
+ [运算.001] Math operation=SUBTRACT | Value<-[Math.002].Value ; Value<-[运算].Value
+ [运算] Math operation=MAXIMUM | Value<-[规格化].Value ; Value=0
+ [规格化] CompositorNodeNormalize | Value<-[Math.001].Value
+ [曝光度] CompositorNodeExposure muted | Image<-[混合].Result ; Exposure=0.2
+ [置换] CompositorNodeDisplace | Image<-[运算].Value ; Vector<-[组输入].normal ; X Scale=-8 ; Y Scale=-5
+ [降噪.002] CompositorNodeDenoise muted | Image<-[混合.001].Result ; Normal=(0,0,0) ; Albedo=(1,1,1,1) ; HDR=False
+ [颜色渐变] ValToRGB RAMP LINEAR 0.500:(0.289,0.289,0.289,1); 1.000:(1,1,1,1) | Fac<-[组输入].shadowmask
+ [颜色渐变.001] ValToRGB RAMP LINEAR 0.100:(0,0,0,1); 1.000:(1,1,1,1) | Fac<-[运算.001].Value
+ [值(明度).001] Value | 
+ [混合.004] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[Hue Saturation Value].Image ; B<-[值(明度).001].Value
+ [Hue Saturation Value] CompositorNodeHueSat | Image<-[组输入].basecolor ; Hue=0.5 ; Saturation=1 ; Value=2.5 ; Fac=1
+ [混合.001] Mix blend_type=DARKEN data_type=RGBA | Factor=1 ; A<-[颜色渐变.001].Color ; B<-[颜色渐变].Color
+ [组输入] NodeGroupInput | 
+ [混合] Mix blend_type=MIX data_type=RGBA | Factor<-[Math].Value ; A<-[组输入].basecolor ; B<-[Hue Saturation Value].Image
+ [Normal] CompositorNodeNormal | Normal<-[降噪.002].Image
+ [Math] CompositorNodeMath operation=MULTIPLY | Value<-[Normal].Dot ; Value=0.5774
+ [Normal.001] CompositorNodeNormal | Normal<-[组输入].深度
+ [Math.001] CompositorNodeMath operation=MULTIPLY | Value<-[Normal.001].Dot ; Value=0.5774
+ [Normal.002] CompositorNodeNormal | Normal<-[置换].Image
+ [Math.002] CompositorNodeMath operation=MULTIPLY | Value<-[Normal.002].Dot ; Value=0.5774
+
+###### GROUP 是否使用漫射
+ [组输出] NodeGroupOutput | 值<-[运算].Value
+ [组输入] NodeGroupInput | 
+ [值(明度).002] Value | 
+ [值(明度).001] Value | 
+ [运算] Math operation=GREATER_THAN | Value<-[值(明度).001].Value ; Value<-[值(明度).002].Value
+
+###### GROUP 昼夜控制
+ [Group Output] NodeGroupOutput | Value<-[运算.017].Value
+ [Value.001] Value | 
+ [Value] Value | 
+ [运算.018] Math operation=SUBTRACT | Value<-[Value.001].Value ; Value<-[Value].Value
+ [运算.019] Math operation=GREATER_THAN | Value<-[运算.018].Value ; Value=0.01
+ [Value.003] Value | 
+ [Mix] Mix blend_type=MIX data_type=RGBA | Factor<-[运算.019].Value ; A<-[Value.002].Value ; B<-[Value.003].Value
+ [Value.002] Value | 
+ [运算.017] Math operation=SUBTRACT | Value<-[Group Input].Value ; Value<-[Mix].Result
+ [Group Input] NodeGroupInput | 
+
+###### GROUP 衣服
+ [组输入] NodeGroupInput | 
+ [RGB 曲线] RGBCurve | Fac=1 ; Color<-[组输入].基础色
+ [色相/饱和度/明度] HueSaturation | Hue=0.5 ; Saturation=1 ; Value=1.6 ; Fac=1 ; Color<-[RGB 曲线].Color
+ [群组.001] Group GROUP=lighting | ILMClothes<-[组输入].ILMClothes
+ [群组.003] Group GROUP=边缘光mask | Lighting<-[群组.001].Value ; Value=1
+ [Math] Math operation=MULTIPLY | Value<-[群组.002].G ; Value=5
+ [颜色渐变] ValToRGB RAMP LINEAR 0.000:(0.609,0.495,0.464,1); 1.000:(1,1,1,1) | Fac<-[Math].Value
+ [混合.002] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[群组.001].Value ; B<-[颜色渐变].Color
+ [混合] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[色相/饱和度/明度].Color ; B<-[混合.002].Result
+ [混合.001] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[混合].Result ; B<-[群组].Color
+ [群组.006] Group GROUP=高光 | 高光粗糙度=0.5 ; 高光强度=10 ; Normal=(0,0,0)
+ [组输出] NodeGroupOutput | Color<-[混合.004].Result
+ [分离 RGB] SeparateColor | Color<-[图像纹理].Color
+ [图像纹理] TexImage IMG=Avatar_Girl_Bow_Faruzan_Tex_Body_Normalmap.png | Vector=(0,0,0)
+ [合并 RGB] CombineColor | Red<-[分离 RGB].Red ; Green<-[分离 RGB].Green ; Blue=1
+ [群组] Group GROUP=ramp | 光照<-[群组.001].Value ; Lightmap.A<-[群组.002].Alpha
+ [群组.002] Group GROUP=ILMclothes | ILMClothes<-[组输入].ILMClothes ; ILMAlpha<-[组输入].ILMAlpha
+ [群组.005] Group GROUP=金属 | lightmap<-[组输入].ILMClothes ; 高光<-[群组.006].Value ; 基础色<-[色相/饱和度/明度].Color ; 光照<-[群组.001].Value ; 高光偏色=(1,0.714,0.656,1)
+ [混合.004] Mix blend_type=MIX data_type=RGBA | Factor<-[群组.005].Alpha ; A<-[混合.001].Result ; B<-[群组.005].Color
+
+###### GROUP 边缘光mask
+ [组输入] NodeGroupInput | 
+ [组输出] NodeGroupOutput | 
+ [AOV 输出] OutputAOV | Color<-[组输入].Lighting ; Value<-[组输入].Value
+ [群组] Group GROUP=AOV法线输出 | 
+
+###### GROUP 金属
+ [Mix.003] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[ColorRamp].Color ; B<-[Separate RGB].Red
+ [Mix.004] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[Mix.003].Result ; B<-[Separate RGB].Blue
+ [组输入] NodeGroupInput | 
+ [Separate RGB] SeparateColor | Color<-[组输入].lightmap
+ [ColorRamp] ValToRGB RAMP CONSTANT 0.000:(0.0714,0.0714,0.0714,1); 0.080:(0.332,0.332,0.332,1); 0.329:(1,1,1,1) | Fac<-[群组].Color
+ [Math] Math operation=MULTIPLY | Value<-[Mix.004].Result ; Value=2
+ [群组] Group GROUP=Matcap.body | 
+ [Mix] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[组输入].基础色 ; B<-[组输入].高光偏色
+ [Map Range] MapRange data_type=FLOAT interpolation_type=LINEAR | Value<-[组输入].高光 ; From Min=0 ; From Max=1 ; To Min=0 ; To Max=1
+ [Mix.001] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[Mix.002].Result ; B<-[Mix].Result
+ [Math.001] Math operation=GREATER_THAN | Value<-[Separate RGB].Red ; Value=0.8
+ [Mix.002] Mix blend_type=MULTIPLY data_type=RGBA | Factor=1 ; A<-[Map Range].Result ; B<-[Math].Value
+ [组输出] NodeGroupOutput | Color<-[Mix.001].Result ; Alpha<-[Math.001].Value
+ [群组.001] Group GROUP=Matcap.body2 | 
+
+###### GROUP 面部阴影阈值控制
+ [组输入] NodeGroupInput | 
+ [矢量运算.008] VectorMath operation=DOT_PRODUCT | Vector<-[矢量运算.009].Vector ; Vector<-[矢量运算.005].Vector
+ [合并 XYZ.002] CombineXYZ | X<-[分离 XYZ.001].X ; Y<-[分离 XYZ.001].Y ; Z=0
+ [矢量运算.005] VectorMath operation=NORMALIZE | Vector<-[合并 XYZ.002].Vector
+ [分离 XYZ.001] SeparateXYZ | Vector<-[矢量变换.001].Vector
+ [矢量变换.001] VectorTransform vector_type=VECTOR convert_from=WORLD convert_to=OBJECT | Vector<-[矢量旋转].Vector
+ [矢量旋转] VectorRotate | Vector<-[合并 XYZ.001].Vector ; Center=(0,0,0) ; Rotation<-[合并 XYZ.005].Vector
+ [合并 XYZ.009] CombineXYZ | X<-[分离 XYZ.003].X ; Y<-[分离 XYZ.003].Y ; Z=0
+ [矢量运算.009] VectorMath operation=NORMALIZE | Vector<-[合并 XYZ.009].Vector
+ [分离 XYZ.003] SeparateXYZ | Vector<-[矢量变换.003].Vector
+ [矢量变换.003] VectorTransform vector_type=VECTOR convert_from=WORLD convert_to=OBJECT | Vector<-[矢量旋转.002].Vector
+ [矢量旋转.002] VectorRotate | Vector<-[合并 XYZ.010].Vector ; Center=(0,0,0) ; Rotation<-[合并 XYZ.011].Vector
+ [合并 XYZ.006] CombineXYZ | X<-[分离 XYZ.002].X ; Y<-[分离 XYZ.002].Y ; Z=0
+ [矢量运算.007] VectorMath operation=NORMALIZE | Vector<-[合并 XYZ.006].Vector
+ [分离 XYZ.002] SeparateXYZ | Vector<-[矢量变换.002].Vector
+ [矢量变换.002] VectorTransform vector_type=VECTOR convert_from=WORLD convert_to=OBJECT | Vector<-[矢量旋转.001].Vector
+ [矢量旋转.001] VectorRotate | Vector<-[合并 XYZ.007].Vector ; Center=(0,0,0) ; Rotation<-[合并 XYZ.008].Vector
+ [运算.002] Math operation=GREATER_THAN | Value<-[矢量运算.008].Value ; Value=0
+ [合并 XYZ.003] CombineXYZ | X=1 ; Y=1 ; Z=1
+ [混合] Mix blend_type=MIX data_type=RGBA | Factor<-[运算.002].Value ; A<-[合并 XYZ.004].Vector ; B<-[合并 XYZ.003].Vector
+ [矢量运算.006] VectorMath operation=DOT_PRODUCT | Vector<-[矢量运算.005].Vector ; Vector<-[矢量运算.007].Vector
+ [组输出] NodeGroupOutput | Value<-[反转].Color
+ [合并 XYZ.001] CombineXYZ | X=0 ; Y=0 ; Z=-1
+ [合并 XYZ.005] CombineXYZ | X=0.9967 ; Y=-0.07179 ; Z=0.2502
+ [合并 XYZ.010] CombineXYZ | X=-1 ; Y=0 ; Z=0
+ [合并 XYZ.011] CombineXYZ | X=-7.451e-09 ; Y=0 ; Z=-7.145e-09
+ [合并 XYZ.007] CombineXYZ | X=0 ; Y=1 ; Z=0
+ [合并 XYZ.008] CombineXYZ | X=-7.451e-09 ; Y=0 ; Z=-7.145e-09
+ [运算.001] Math operation=MULTIPLY_ADD | Value<-[矢量运算.006].Value ; Value=-0.5 ; Value=0.5
+ [纹理坐标] TexCoord | 
+ [反转] Invert | Fac=1 ; Color<-[运算].Value
+ [运算] Math operation=GREATER_THAN | Value<-[图像纹理.001].Color ; Value<-[运算.001].Value
+ [映射] Mapping vector_type=POINT | Vector<-[纹理坐标].UV ; Location=(0,0,0) ; Rotation=(0,0,0) ; Scale<-[混合].Result
+ [合并 XYZ.004] CombineXYZ | X=-1 ; Y=1 ; Z=1
+ [图像纹理.001] TexImage IMG=阴影.png | Vector<-[映射].Vector
+
+###### GROUP 高光
+ [组输出] NodeGroupOutput | Value<-[运算.001].Value
+ [组输入] NodeGroupInput | 
+ [光泽 BSDF.001] BsdfAnisotropic | Color=(1,1,1,1) ; Roughness<-[组输入].高光粗糙度 ; Anisotropy=0 ; Rotation=0 ; Normal<-[组输入].Normal ; Tangent=(0,0,0)
+ [Shader --> RGB.001] ShaderToRGB | Shader<-[光泽 BSDF.001].BSDF
+ [映射范围] MapRange data_type=FLOAT interpolation_type=LINEAR | Value<-[Shader --> RGB.001].Color ; From Min=0 ; From Max=5 ; To Min=0 ; To Max<-[运算].Value
+ [运算.001] Math operation=MULTIPLY_ADD | Value<-[映射范围].Result ; Value=0.5 ; Value=0.5
+ [运算] Math operation=MULTIPLY | Value<-[组输入].高光强度 ; Value=1
+
+###### MAT mmd_edge.disabled blend=HASHED cull=True
+ [mmd_edge_preview] Group GROUP=MMDEdgePreview | Color=(0,0,0,0) ; Alpha=0
+ [Material Output] OutputMaterial | Surface<-[mmd_edge_preview].Shader ; Displacement=(0,0,0) ; Thickness=0
+ [Material Output.001] OutputMaterial | Surface<-[Mix Shader].Shader ; Displacement=(0,0,0) ; Thickness=0
+ [Mix Shader] MixShader | Fac<-[Light Path].Is Shadow Ray ; Shader<-[mmd_edge_preview].Shader ; Shader<-[Transparent BSDF].BSDF
+ [Light Path] LightPath | 
+ [Transparent BSDF] BsdfTransparent | Color=(1,1,1,1)
+
+###### MAT mmd_edge.衣 blend=HASHED cull=True
+ [mmd_edge_preview] Group GROUP=MMDEdgePreview | Color=(0,0,0,1) ; Alpha=1
+ [Material Output] OutputMaterial | Surface<-[mmd_edge_preview].Shader ; Displacement=(0,0,0) ; Thickness=0
+ [Material Output.001] OutputMaterial | Surface<-[Mix Shader].Shader ; Displacement=(0,0,0) ; Thickness=0
+ [Mix Shader] MixShader | Fac<-[Light Path].Is Shadow Ray ; Shader<-[mmd_edge_preview].Shader ; Shader<-[Transparent BSDF].BSDF
+ [Light Path] LightPath | 
+ [Transparent BSDF] BsdfTransparent | Color=(1,1,1,1)
+
+###### MAT mmd_edge.面 blend=HASHED cull=True
+ [mmd_edge_preview] Group GROUP=MMDEdgePreview | Color=(0.239,0.0103,0.0126,1) ; Alpha=1
+ [Material Output] OutputMaterial | Surface<-[mmd_edge_preview].Shader ; Displacement=(0,0,0) ; Thickness=0
+ [Material Output.001] OutputMaterial | Surface<-[Mix Shader].Shader ; Displacement=(0,0,0) ; Thickness=0
+ [Mix Shader] MixShader | Fac<-[Light Path].Is Shadow Ray ; Shader<-[mmd_edge_preview].Shader ; Shader<-[Transparent BSDF].BSDF
+ [Light Path] LightPath | 
+ [Transparent BSDF] BsdfTransparent | Color=(1,1,1,1)
+
+###### MAT mmd_edge.髮 blend=HASHED cull=True
+ [mmd_edge_preview] Group GROUP=MMDEdgePreview | Color=(0,0,0,1) ; Alpha=1
+ [Material Output] OutputMaterial | Surface<-[mmd_edge_preview].Shader ; Displacement=(0,0,0) ; Thickness=0
+ [Material Output.001] OutputMaterial | Surface<-[Mix Shader].Shader ; Displacement=(0,0,0) ; Thickness=0
+ [Mix Shader] MixShader | Fac<-[Light Path].Is Shadow Ray ; Shader<-[mmd_edge_preview].Shader ; Shader<-[Transparent BSDF].BSDF
+ [Light Path] LightPath | 
+ [Transparent BSDF] BsdfTransparent | Color=(1,1,1,1)
+
+###### MAT 二重 blend=HASHED cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [mmd_base_tex] TexImage IMG=面.png | Vector=(0,0,0)
+ [Emission Viewer] Emission | Color<-[mmd_base_tex].Color ; Strength=1
+
+###### MAT 包 blend=HASHED cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [mmd_base_tex] TexImage IMG=衣.png | Vector=(0,0,0)
+ [Image Texture] TexImage IMG=Avatar_Girl_Bow_Yoimiya_Tex_Body_Lightmap.tga.001 | Vector=(0,0,0)
+ [Emission Viewer] Emission | Color<-[衣服].Color ; Strength=1
+ [衣服] Group GROUP=衣服 | 基础色<-[mmd_base_tex].Color ; ILMClothes<-[Image Texture].Color ; ILMAlpha<-[Image Texture].Alpha
+
+###### MAT 口 blend=HASHED cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [Emission Viewer] Emission | Color<-[mmd_base_tex].Color ; Strength=1
+ [mmd_base_tex] TexImage IMG=面.png | Vector=(0,0,0)
+
+###### MAT 指甲 blend=HASHED cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [mmd_base_tex] TexImage IMG=衣.png | Vector=(0,0,0)
+ [Image Texture] TexImage IMG=Avatar_Girl_Bow_Yoimiya_Tex_Body_Lightmap.tga.001 | Vector=(0,0,0)
+ [Emission Viewer] Emission | Color<-[衣服].Color ; Strength=1
+ [衣服] Group GROUP=衣服 | 基础色<-[mmd_base_tex].Color ; ILMClothes<-[Image Texture].Color ; ILMAlpha<-[Image Texture].Alpha
+
+###### MAT 星目 blend=HASHED cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [Emission Viewer] Emission | Color<-[mmd_base_tex].Color ; Strength=1
+ [mmd_base_tex] TexImage IMG=面.png | Vector=(0,0,0)
+ [Material Output.001] OutputMaterial | Surface<-[Mix Shader].Shader ; Displacement=(0,0,0) ; Thickness=0
+ [Mix Shader] MixShader | Fac<-[Light Path].Is Shadow Ray ; Shader<-[Emission Viewer].Emission ; Shader<-[Transparent BSDF].BSDF
+ [Light Path] LightPath | 
+ [Transparent BSDF] BsdfTransparent | Color=(1,1,1,1)
+
+###### MAT 白目 blend=HASHED cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [Emission Viewer] Emission | Color<-[mmd_base_tex].Color ; Strength=1
+ [mmd_base_tex] TexImage IMG=面.png | Vector=(0,0,0)
+ [Material Output.001] OutputMaterial | Surface<-[Mix Shader].Shader ; Displacement=(0,0,0) ; Thickness=0
+ [Mix Shader] MixShader | Fac<-[Light Path].Is Shadow Ray ; Shader<-[Emission Viewer].Emission ; Shader<-[Transparent BSDF].BSDF
+ [Light Path] LightPath | 
+ [Transparent BSDF] BsdfTransparent | Color=(1,1,1,1)
+
+###### MAT 白结 blend=HASHED cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [mmd_base_tex] TexImage IMG=衣.png | Vector=(0,0,0)
+ [Image Texture] TexImage IMG=Avatar_Girl_Bow_Yoimiya_Tex_Body_Lightmap.tga.001 | Vector=(0,0,0)
+ [Emission Viewer] Emission | Color<-[衣服].Color ; Strength=1
+ [衣服] Group GROUP=衣服 | 基础色<-[mmd_base_tex].Color ; ILMClothes<-[Image Texture].Color ; ILMAlpha<-[Image Texture].Alpha
+
+###### MAT 目 blend=HASHED cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [Emission Viewer] Emission | Color<-[mmd_base_tex].Color ; Strength=1
+ [mmd_base_tex] TexImage IMG=髮.png | Vector=(0,0,0)
+ [Material Output.001] OutputMaterial | Surface<-[Mix Shader].Shader ; Displacement=(0,0,0) ; Thickness=0
+ [Mix Shader] MixShader | Fac<-[Light Path].Is Shadow Ray ; Shader<-[Emission Viewer].Emission ; Shader<-[Transparent BSDF].BSDF
+ [Light Path] LightPath | 
+ [Transparent BSDF] BsdfTransparent | Color=(1,1,1,1)
+
+###### MAT 眉 blend=HASHED cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [Emission Viewer] Emission | Color<-[mmd_base_tex].Color ; Strength=1
+ [mmd_base_tex] TexImage IMG=面.png | Vector=(0,0,0)
+
+###### MAT 睫 blend=HASHED cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [Emission Viewer] Emission | Color<-[mmd_base_tex].Color ; Strength=1
+ [mmd_base_tex] TexImage IMG=面.png | Vector=(0,0,0)
+
+###### MAT 神之眼 blend=HASHED cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [mmd_base_tex] TexImage IMG=衣.png | Vector=(0,0,0)
+ [Image Texture] TexImage IMG=Avatar_Girl_Bow_Yoimiya_Tex_Body_Lightmap.tga.001 | Vector=(0,0,0)
+ [Emission Viewer] Emission | Color<-[衣服].Color ; Strength=1
+ [衣服] Group GROUP=衣服 | 基础色<-[mmd_base_tex].Color ; ILMClothes<-[Image Texture].Color ; ILMAlpha<-[Image Texture].Alpha
+
+###### MAT 神之眼AL blend=HASHED cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [Emission Viewer] Emission | Color<-[衣服].Color ; Strength=1
+ [mmd_base_tex] TexImage IMG=衣.png | Vector=(0,0,0)
+ [Image Texture] TexImage IMG=Avatar_Girl_Bow_Yoimiya_Tex_Body_Lightmap.tga.001 | Vector=(0,0,0)
+ [衣服] Group GROUP=衣服 | 基础色<-[mmd_base_tex].Color ; ILMClothes<-[Image Texture].Color ; ILMAlpha<-[Image Texture].Alpha
+
+###### MAT 結1 blend=HASHED cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [mmd_base_tex] TexImage IMG=衣.png | Vector=(0,0,0)
+ [Image Texture] TexImage IMG=Avatar_Girl_Bow_Yoimiya_Tex_Body_Lightmap.tga.001 | Vector=(0,0,0)
+ [Emission Viewer] Emission | Color<-[衣服].Color ; Strength=1
+ [衣服] Group GROUP=衣服 | 基础色<-[mmd_base_tex].Color ; ILMClothes<-[Image Texture].Color ; ILMAlpha<-[Image Texture].Alpha
+
+###### MAT 红結 blend=HASHED cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [mmd_base_tex] TexImage IMG=衣.png | Vector=(0,0,0)
+ [Image Texture] TexImage IMG=Avatar_Girl_Bow_Yoimiya_Tex_Body_Lightmap.tga.001 | Vector=(0,0,0)
+ [Emission Viewer] Emission | Color<-[衣服].Color ; Strength=1
+ [衣服] Group GROUP=衣服 | 基础色<-[mmd_base_tex].Color ; ILMClothes<-[Image Texture].Color ; ILMAlpha<-[Image Texture].Alpha
+
+###### MAT 红繩 blend=HASHED cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [mmd_base_tex] TexImage IMG=衣.png | Vector=(0,0,0)
+ [Image Texture] TexImage IMG=Avatar_Girl_Bow_Yoimiya_Tex_Body_Lightmap.tga.001 | Vector=(0,0,0)
+ [Emission Viewer] Emission | Color<-[衣服].Color ; Strength=1
+ [衣服] Group GROUP=衣服 | 基础色<-[mmd_base_tex].Color ; ILMClothes<-[Image Texture].Color ; ILMAlpha<-[Image Texture].Alpha
+
+###### MAT 肌 blend=BLEND cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [Emission Viewer] Emission | Color<-[Mix].Result ; Strength=1
+ [Image Texture] TexImage IMG=Avatar_Girl_Bow_Yoimiya_Tex_Body_Lightmap.tga.001 | Vector=(0,0,0)
+ [mmd_base_tex.001] TexImage IMG=衣.png | Vector=(0,0,0)
+ [Image Texture.001] TexImage IMG=Avatar_Girl_Bow_Yoimiya_Tex_Body_Lightmap.tga.001 | Vector=(0,0,0)
+ [skin] Group GROUP=skin | 基础色<-[mmd_base_tex].Color ; Alpha<-[mmd_base_tex].Alpha ; ILMClothes<-[Image Texture].Color ; ILMalpha<-[Image Texture].Alpha
+ [衣服] Group GROUP=衣服 | 基础色<-[mmd_base_tex.001].Color ; ILMClothes<-[Image Texture.001].Color ; ILMAlpha<-[Image Texture.001].Alpha
+ [mmd_base_tex] TexImage IMG=肌.png | Vector=(0,0,0)
+ [Mix] Mix blend_type=MIX data_type=RGBA | Factor<-[mmd_base_tex].Alpha ; A<-[衣服].Color ; B<-[skin].Color
+
+###### MAT 腰帶結 blend=HASHED cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [mmd_base_tex] TexImage IMG=衣.png | Vector=(0,0,0)
+ [Image Texture] TexImage IMG=Avatar_Girl_Bow_Yoimiya_Tex_Body_Lightmap.tga.001 | Vector=(0,0,0)
+ [Emission Viewer] Emission | Color<-[衣服].Color ; Strength=1
+ [衣服] Group GROUP=衣服 | 基础色<-[mmd_base_tex].Color ; ILMClothes<-[Image Texture].Color ; ILMAlpha<-[Image Texture].Alpha
+
+###### MAT 衣 blend=HASHED cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [mmd_base_tex] TexImage IMG=衣.png | Vector=(0,0,0)
+ [Emission Viewer] Emission | Color<-[衣服].Color ; Strength=1
+ [Image Texture] TexImage IMG=Avatar_Girl_Bow_Yoimiya_Tex_Body_Lightmap.tga.001 | Vector=(0,0,0)
+ [衣服] Group GROUP=衣服 | 基础色<-[mmd_base_tex].Color ; ILMClothes<-[Image Texture].Color ; ILMAlpha<-[Image Texture].Alpha
+
+###### MAT 衣摆 blend=HASHED cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [mmd_base_tex] TexImage IMG=衣.png | Vector=(0,0,0)
+ [Image Texture] TexImage IMG=Avatar_Girl_Bow_Yoimiya_Tex_Body_Lightmap.tga.001 | Vector=(0,0,0)
+ [Emission Viewer] Emission | Color<-[衣服].Color ; Strength=1
+ [衣服] Group GROUP=衣服 | 基础色<-[mmd_base_tex].Color ; ILMClothes<-[Image Texture].Color ; ILMAlpha<-[Image Texture].Alpha
+
+###### MAT 裙 blend=HASHED cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [mmd_base_tex] TexImage IMG=衣.png | Vector=(0,0,0)
+ [Image Texture] TexImage IMG=Avatar_Girl_Bow_Yoimiya_Tex_Body_Lightmap.tga.001 | Vector=(0,0,0)
+ [Emission Viewer] Emission | Color<-[衣服].Color ; Strength=1
+ [衣服] Group GROUP=衣服 | 基础色<-[mmd_base_tex].Color ; ILMClothes<-[Image Texture].Color ; ILMAlpha<-[Image Texture].Alpha
+
+###### MAT 面 blend=BLEND cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [Emission Viewer] Emission | Color<-[face].Color ; Strength=1
+ [face] Group GROUP=face | 基础色<-[mmd_base_tex].Color
+ [mmd_base_tex] TexImage IMG=面.png | Vector=(0,0,0)
+
+###### MAT 面1 blend=HASHED cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [Emission Viewer] Emission | Color<-[face].Color ; Strength=1
+ [mmd_base_tex] TexImage IMG=面.png | Vector=(0,0,0)
+ [face] Group GROUP=face | 基础色<-[mmd_base_tex].Color
+
+###### MAT 面2 blend=HASHED cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [Emission Viewer] Emission | Color<-[mmd_base_tex].Color ; Strength=1
+ [mmd_base_tex] TexImage IMG=面.png | Vector=(0,0,0)
+
+###### MAT 頭飾 blend=HASHED cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [mmd_base_tex] TexImage IMG=髮.png | Vector=(0,0,0)
+ [Emission Viewer] Emission | Color<-[发饰].Color ; Strength=1
+ [Image Texture] TexImage IMG=Avatar_Girl_Bow_Yoimiya_Tex_Hair_Lightmap.tga | Vector=(0,0,0)
+ [发饰] Group GROUP=发饰 | 基础色<-[mmd_base_tex].Color ; ILMClothes<-[Image Texture].Color ; ILMAlpha<-[Image Texture].Alpha
+
+###### MAT 髮 blend=HASHED cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [mmd_base_tex] TexImage IMG=髮.png | Vector=(0,0,0)
+ [Emission Viewer] Emission | Color<-[群组].Color ; Strength=1
+ [Image Texture] TexImage IMG=Avatar_Girl_Bow_Yoimiya_Tex_Hair_Lightmap.tga | Vector=(0,0,0)
+ [群组] Group GROUP=Hair | 基础色<-[mmd_base_tex].Color ; ILMhair<-[Image Texture].Color ; ILMAlpha<-[Image Texture].Alpha
+
+###### MAT 髮sph+ blend=BLEND cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [mmd_base_tex] TexImage IMG=髮.png | Vector=(0,0,0)
+ [Emission Viewer] Emission | Color<-[群组].Color ; Strength=1
+ [Image Texture] TexImage IMG=Avatar_Girl_Bow_Yoimiya_Tex_Hair_Lightmap.tga | Vector=(0,0,0)
+ [群组] Group GROUP=Hair | 基础色<-[mmd_base_tex].Color ; ILMhair<-[Image Texture].Color ; ILMAlpha<-[Image Texture].Alpha
+
+###### MAT 齒 blend=HASHED cull=False
+ [Material Output] OutputMaterial | Surface<-[Emission Viewer].Emission ; Displacement=(0,0,0) ; Thickness=0
+ [Emission Viewer] Emission | Color<-[mmd_base_tex].Color ; Strength=1
+ [mmd_base_tex] TexImage IMG=面.png | Vector=(0,0,0)
+
+###### COMPOSITOR
+ [合成] CompositorNodeComposite | Image<-[群组.001].Image
+ [预览器] CompositorNodeViewer | Image<-[群组.001].Image
+ [渲染层] CompositorNodeRLayers | 
+ [群组.001] CompositorNodeGroup GROUP=屏幕空间等宽边缘光 | basecolor<-[渲染层].Image ; normal<-[渲染层].normal ; 深度<-[渲染层].Mist ; shadowmask<-[Math].Value
+ [Normal] CompositorNodeNormal | Normal<-[渲染层].shadowmask
+ [Math] CompositorNodeMath operation=MULTIPLY | Value<-[Normal].Dot ; Value=0.5774
+
+MODIFIERS
+mmd_bone_order_override ARMATURE {'show_viewport': True, 'show_render': True, 'show_expanded': False, 'is_active': False, 'use_pin_to_last': False, 'use_apply_on_spline': False, 'object': '宵宫_arm', 'use_bone_envelopes': False, 'use_vertex_groups': True, 'use_deform_preserve_volume': False, 'use_multi_modifier': False, 'vertex_group': '', 'invert_vertex_group': False}
+Weld WELD {'show_viewport': True, 'show_render': True, 'show_expanded': False, 'is_active': False, 'use_pin_to_last': False, 'use_apply_on_spline': False, 'mode': 'ALL', 'merge_threshold': 9.999999747378752e-05, 'vertex_group': 'hair', 'invert_vertex_group': False, 'loose_edges': False}
+NormalEdit NORMAL_EDIT {'show_viewport': True, 'show_render': True, 'show_expanded': False, 'is_active': False, 'use_pin_to_last': False, 'use_apply_on_spline': False, 'mode': 'RADIAL', 'offset': Vector((0.0, 0.0, 0.0)), 'mix_mode': 'COPY', 'mix_factor': 0.800000011920929, 'mix_limit': 3.1415927410125732, 'no_polynors_fix': True, 'vertex_group': 'hair', 'invert_vertex_group': False, 'target': '头部阴影代理.001', 'use_direction_parallel': False}
+mmd_edge_preview SOLIDIFY {'show_viewport': True, 'show_render': True, 'show_expanded': False, 'is_active': True, 'use_pin_to_last': False, 'use_apply_on_spline': False, 'solidify_mode': 'EXTRUDE', 'thickness': 0.15000000596046448, 'thickness_clamp': 0.019999999552965164, 'use_thickness_angle_clamp': False, 'thickness_vertex_group': 0.0010000000474974513, 'offset': 1.0, 'edge_crease_inner': 0.0, 'edge_crease_outer': 0.0, 'edge_crease_rim': 0.0, 'material_offset': 27, 'material_offset_rim': 0, 'vertex_group': 'mmd_edge_preview', 'shell_vertex_group': '', 'rim_vertex_group': '', 'use_rim': False, 'use_even_offset': False, 'use_quality_normals': False, 'invert_vertex_group': False, 'use_flat_faces': False, 'use_flip_normals': True, 'use_rim_only': False, 'nonmanifold_thickness_mode': 'CONSTRAINTS', 'nonmanifold_boundary_mode': 'NONE', 'nonmanifold_merge_threshold': 9.999999747378752e-05, 'bevel_convex': 0.0}
+VG ['mmd_edge_scale', 'mmd_vertex_order', 'mmd_edge_preview']
+Counter({'衣': 6393, '肌': 3651, '髮': 2147, '髮sph+': 2147, '頭飾': 1511, '面': 874, '红結': 824, '神之眼': 788, '白结': 784, '面1': 686, '腰帶結': 460, '红繩': 436, '包': 419, '睫': 416, '裙': 339, '口': 320, '衣摆': 316, '白目': 156, '目': 148, '齒': 144, '神之眼AL': 122, '面2': 88, '指甲': 80, '星目': 64, '結1': 52, '眉': 40, '二重': 20}) Counter({3: 23425})
+dims (1.2775335311889648, 0.6072593927383423, 2.068277597427368)
+{'use_shadows': True, 'taa_render_samples': 64} 0.0 1.0
+日光.001 SUN 5.0 (1.0, 1.0, 1.0) (0.9967157244682312, -0.07179345935583115, 0.12596029043197632) []
+面部阴影调整 SUN 0.0 (1.0, 1.0, 1.0) (1.5707963705062866, -0.0, 0.12420964986085892) ['COPY_ROTATION']
+Blender 4.5.1 LTS (hash b0a72b245dcf built 2025-07-29 06:36:07)
+Read blend: "D:\下载\仿原神渲染预设4.3.blend"
+
+Blender quit

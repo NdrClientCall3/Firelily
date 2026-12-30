@@ -1,0 +1,1 @@
+cd "$(dirname "$0")"; bash b.sh 看形.py G:/Firelily_game/model3d/body3/形体3/tmp/$1.npz G:/Firelily_game/model3d/body3/形体3/tmp/$1_肩.png ${2:-wire} crop=1.0,1.33 w=.42 cx=.05 cols=3 h=600 0 45 90 130 180 30/45 |grep -v Time

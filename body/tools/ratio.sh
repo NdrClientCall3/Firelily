@@ -1,0 +1,2 @@
+cd "$(dirname "$0")/.."; export PYTHONUTF8=1; T="D:/apps/blender/blender.exe -b ../hair/火莉莉_头发.blend --python tools/toon_all.py --"; W=.857143:1.685714; CZ=.80214
+(BODY=G:/Firelily_game/model3d/body/steps/step14_收窄前.blend $T tmp/ro_ 1400 .0020 a:192:0:0:0:$CZ:$W 2>&1 | grep -E "rror|line") & ($T tmp/rn_ 1400 .0020 a:192:0:0:0:$CZ:$W b:0:0:0:0:$CZ:$W 2>&1 | grep -E "rror|line") & wait; D:/apps/freecad/bin/python.exe tools/ratio.py

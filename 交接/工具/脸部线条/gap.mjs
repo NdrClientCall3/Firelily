@@ -1,0 +1,9 @@
+import { pathToFileURL } from 'node:url'; const W='G:/Firelily_game/model3d/web/dev';
+const {serve}=await import(pathToFileURL(W+'/tools/serve.mjs').href), {browser}=await import(pathToFileURL(W+'/tools/cdp.mjs').href);
+const s=await serve(0), b=await browser(), p=await b.page(`http://127.0.0.1:${s.address().port}/?shot=1&view=face&rest=1&gaze=0,0`,300,300);
+console.log(await p.ev(`(()=>{const T=fl.THREE,M={};fl.scene.traverse(m=>{if(m.isMesh&&!m.userData.layer){const n=Object.keys(fl.toon.materials).find(k=>fl.toon.materials[k]===m.material);if(n)M[n]=m}});
+ const mk=(m,mo)=>{const g=m.geometry,P=g.attributes.position.array.slice(),d=m.morphTargetDictionary||{},A=(g.morphAttributes.position||[])[d[mo]];if(A)for(let i=0;i<A.count;i++){P[i*3]+=A.getX(i);P[i*3+1]+=A.getY(i);P[i*3+2]+=A.getZ(i)}const G=new T.BufferGeometry();G.setAttribute('position',new T.BufferAttribute(P,3));G.setIndex(g.index);return new T.Mesh(G,new T.MeshBasicMaterial({side:2}))};
+ const o=[],r=new T.Raycaster();for(const mo of ['','e_closed','e_smile','e_open']){const F=mk(M.face,mo),L=mk(M.lash,mo).geometry.attributes.position,B={};
+ for(let i=0;i<L.count;i++){const x=L.getX(i),y=L.getY(i),z=L.getZ(i);if(x<.02)continue;r.set(new T.Vector3(x,y,.5),new T.Vector3(0,0,-1));const h=r.intersectObject(F)[0];if(!h)continue;const n=h.face.normal,nz=Math.abs(n.z),k=(Math.floor(x/.006)*6);(B[k]??=[]).push([(z-h.point.z)*1000,(z-h.point.z)*nz*1000,nz])}
+ o.push(mo+' : '+Object.keys(B).map(Number).sort((a,b)=>a-b).map(k=>{const a=B[k],f=a.map(v=>v[0]),g=a.map(v=>v[1]);return k+'mm z['+Math.min(...f).toFixed(1)+','+Math.max(...f).toFixed(1)+'] n['+Math.min(...g).toFixed(1)+','+Math.max(...g).toFixed(1)+']'}).join('  '))}
+ const P=M.lash.geometry.attributes.position,v=[];for(let i=0;i<P.count;i++)if(P.getX(i)>.076)v.push([P.getX(i),P.getY(i),P.getZ(i)].map(q=>+(q*1000).toFixed(1)).join(','));o.push('TIP '+v.join(' '));return o.join('\\n')})()`)); process.exit(0);

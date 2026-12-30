@@ -1,0 +1,16 @@
+s=open('build.py',encoding='utf8').read()
+def r(a,b):
+    global s
+    assert a in s,a; s=s.replace(a,b)
+r("    def leg_ring(z,xi,xo,yf,yb,n,yc=None):\n        t=TH; X,C=sup(t,n);","    def leg_ring(z,xi,xo,yf,yb,n,yc=None,ni=None):\n        t=TH; X,C=sup(t,n)\n        if ni: Xi,Ci=sup(t,ni); k=np.sin(t)<-1e-6; X=np.where(k,Xi,X); C=np.where(k,Ci,C)\n        ")
+r("for q in SLEG: r=N.ring(leg_ring(*q))","for q in SLEG: r=N.ring(leg_ring(*q,ni=6.5))")
+r("for q in SLEG_IN: r=N.ring(leg_ring(*q))","for q in SLEG_IN: r=N.ring(leg_ring(*q,ni=4))")
+r("yc+(E[1]-yc)*q**2.3","yc+(E[1]-yc)*q**(2.2+.42*k)")
+r("s=[.45,.15,0,0,0,0][n_]","s=[.22,.06,0,0,0,0][n_]")
+r("(.982,.1220,-.1450,-.042,.0465,2.5),(.966,.1215,-.1440,-.045,.0455,2.5),(.957,.1165,-.1400,-.047,.0405,2.5)","(.982,.1235,-.1460,-.042,.0475,2.5),(.966,.1235,-.1455,-.045,.0470,2.5),(.9565,.1165,-.1400,-.047,.0405,2.5)")
+r("f=[0,.0008,.0016,.0024,.0018,0][n_]","f=[0,.0010,.0024,.0036,.0026,0][n_]")
+open('build.py','w',encoding='utf8').write(s)
+b=open('tools/bl_body.py',encoding='utf8').read()
+b=b.replace("sc=bpy.context.scene\nif dst","sc=bpy.context.scene\nif not sc.world: sc.world=bpy.data.worlds.new('w')\nif dst").replace("sh.background_color=bgc","sh.background_color=bgc; sc.world.color=bgc")
+open('tools/bl_body.py','w',encoding='utf8').write(b)
+g=open('go4.sh').read().replace("q:$T:31:0:0:0:","q:$T:31:0:-0.0153:-0.0092:"); open('go4.sh','w').write(g)

@@ -1,0 +1,1 @@
+cd "$(dirname "$0")/.."; export PYTHONUTF8=1; P=D:/apps/freecad/bin/python.exe; $P tools/orig.py pose; D:/apps/blender/blender.exe -b --factory-startup --python tools/rposes.py -- tmp/or.npz tmp/or.json 2>&1 | grep -iE "error|Traceback|line "; $P tools/orig.py sheet $1

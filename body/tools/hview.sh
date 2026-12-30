@@ -1,0 +1,1 @@
+cd "$(dirname "$0")/.."; export PYTHONUTF8=1; P=D:/apps/freecad/bin/python.exe; $P tools/hview.py; SL=${SL:-paint.sl} D:/apps/blender/blender.exe -b --factory-startup --python tools/rposes.py -- tmp/hv.npz tmp/hv.json 2>&1 | grep -iE "error|Traceback|line "; $P tools/tile.py tmp/hv.png 6 330 tmp/hv_{a,b,c,d,e,f}.png

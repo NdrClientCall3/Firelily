@@ -1,0 +1,8 @@
+import { pathToFileURL } from 'node:url'; const W='G:/Firelily_game/model3d/web/dev';
+const {serve}=await import(pathToFileURL(W+'/tools/serve.mjs').href), {browser}=await import(pathToFileURL(W+'/tools/cdp.mjs').href);
+const s=await serve(0), b=await browser(), p=await b.page(`http://127.0.0.1:${s.address().port}/?shot=1&view=full`,300,400);
+console.log(await p.ev(`(()=>{const o=[];const T=fl.THREE;for(const m of fl.meshes){if(!m.isSkinnedMesh)continue;const d=m.morphTargetDictionary||{};if(!('sit' in d))continue;const nm=Object.keys(fl.toon.materials).find(k=>fl.toon.materials[k]===m.material),g=m.geometry,P=g.attributes.position,si=g.attributes.skinIndex,sw=g.attributes.skinWeight,W={};
+ for(let i=0;i<P.count;i++)for(let k=0;k<4;k++){const n=m.skeleton.bones[si.getComponent(i,k)].name;W[n.replace(/_?\\d+.*$/,'#')]=(W[n.replace(/_?\\d+.*$/,'#')]||0)+sw.getComponent(i,k)/P.count}
+ const bb={};for(const k of ['half','lean','rise','sit']){const M=g.morphAttributes.position[d[k]],B=[[9,-9],[9,-9],[9,-9]];for(let i=0;i<P.count;i++)[P.getX(i)+M.getX(i),P.getY(i)+M.getY(i),P.getZ(i)+M.getZ(i)].forEach((v,j)=>{B[j][0]=Math.min(B[j][0],v);B[j][1]=Math.max(B[j][1],v)});bb[k]=B.map(x=>x.map(v=>+v.toFixed(3)))}
+ o.push(m.name+' '+nm+' n='+P.count+' layer='+(m.userData.layer||'')+' rel='+g.morphTargetsRelative+' normMorph='+!!g.morphAttributes.normal+' attrs='+Object.keys(g.attributes)+'\\n W '+JSON.stringify(Object.fromEntries(Object.entries(W).filter(x=>x[1]>.01).map(x=>[x[0],+x[1].toFixed(2)])))+'\\n '+JSON.stringify(bb))}
+ const r=k=>fl.bones[k]&&fl.bones[k].getWorldPosition(new T.Vector3()).toArray().map(x=>+x.toFixed(3));o.push('rest hips '+r('hips')+' thigh '+r('thighL')+' shin '+r('shinL'));return o.join('\\n')})()`)); process.exit(0);

@@ -1,0 +1,4 @@
+import fs from 'node:fs'; import { browser } from 'file:///G:/Firelily_game/model3d/web/tools/cdp.mjs';
+const S='D:/文件/claude_temp/claude/s/993702849128/scratchpad/pack/', b=await browser(), t0=Date.now(), p=await b.page('file:///G:/Firelily_game/model3d/%E7%81%AB%E8%8E%89%E8%8E%89.html',1000,760); console.log('打开用时',Date.now()-t0,'毫秒');
+await p.ev(`(async()=>{const a=document.getElementById('act');a.value='sit';a.onchange({target:a});await new Promise(r=>setTimeout(r,4500))})()`);
+console.log(await p.ev(`JSON.stringify({net:performance.getEntriesByType('resource').map(r=>r.name.slice(0,30)),seat:fl.S.seat,cpu:fl.stat})`)); const r=await p.send('Page.captureScreenshot',{format:'png'}); fs.writeFileSync(S+'c.png',Buffer.from(r.data,'base64')); console.log('日志',p.logs.join('|').slice(0,300)||'无'); await b.close(); process.exit(0);

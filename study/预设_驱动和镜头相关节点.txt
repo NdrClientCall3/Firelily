@@ -1,0 +1,128 @@
+OBJ 宵宫_mesh 20193 | mods [('mmd_bone_order_override', 'ARMATURE', ''), ('Weld', 'WELD', ''), ('NormalEdit', 'NORMAL_EDIT', ''), ('mmd_edge_preview', 'SOLIDIFY', '')] | mats ['面1', '面', '面2', '二重', '睫', '白目', '口', '齒', '眉', '髮', '髮sph+', '頭飾', '目', '衣', '衣摆', '包', '結1', '腰帶結', '白结', '红繩'] | cons []
+  KEYS 63 非零 [] | 驱动 []
+全部驱动:
+  DRV node_groups lighting nodes["值(明度)"].outputs[0].default_value [('TRANSFORMS', [('光照强度', '', '')])] var
+  DRV node_groups lighting nodes["合并 XYZ"].inputs[0].default_value [('TRANSFORMS', [('sun', '', '')])] var + 0.0
+  DRV node_groups lighting nodes["合并 XYZ"].inputs[1].default_value [('TRANSFORMS', [('sun', '', '')])] var + 0.0
+  DRV node_groups lighting nodes["合并 XYZ"].inputs[2].default_value [('TRANSFORMS', [('sun', '', '')])] var + 0.0
+  DRV node_groups lighting nodes["值(明度).001"].outputs[0].default_value [('TRANSFORMS', [('阈值', '', '')])] var
+  DRV node_groups 是否使用漫射 nodes["值(明度).001"].outputs[0].default_value [('TRANSFORMS', [('是否使用漫射', '', '')])] var + 0.0
+  DRV node_groups 是否使用漫射 nodes["值(明度).002"].outputs[0].default_value [('TRANSFORMS', [('阈值', '', '')])] var + 0.0
+  DRV node_groups 昼夜控制 nodes["Value"].outputs[0].default_value [('TRANSFORMS', [('昼夜切换', '', '')])] var 
+  DRV node_groups 昼夜控制 nodes["Value.001"].outputs[0].default_value [('TRANSFORMS', [('阈值', '', '')])] var 
+  DRV node_groups 面部阴影阈值控制 nodes["合并 XYZ.005"].inputs[0].default_value [('TRANSFORMS', [('面部阴影调整', '', '')])] var + 0.0
+  DRV node_groups 面部阴影阈值控制 nodes["合并 XYZ.005"].inputs[1].default_value [('TRANSFORMS', [('面部阴影调整', '', '')])] var + 0.0
+  DRV node_groups 面部阴影阈值控制 nodes["合并 XYZ.005"].inputs[2].default_value [('TRANSFORMS', [('面部阴影调整', '', '')])] var + 0.0
+  DRV node_groups 面部阴影阈值控制 nodes["合并 XYZ.008"].inputs[0].default_value [('TRANSFORMS', [('面部定位', '', '')])] var + 0.0
+  DRV node_groups 面部阴影阈值控制 nodes["合并 XYZ.008"].inputs[1].default_value [('TRANSFORMS', [('面部定位', '', '')])] var + 0.0
+  DRV node_groups 面部阴影阈值控制 nodes["合并 XYZ.008"].inputs[2].default_value [('TRANSFORMS', [('面部定位', '', '')])] var + 0.0
+  DRV node_groups 面部阴影阈值控制 nodes["合并 XYZ.011"].inputs[0].default_value [('TRANSFORMS', [('面部定位', '', '')])] var + 0.0
+  DRV node_groups 面部阴影阈值控制 nodes["合并 XYZ.011"].inputs[1].default_value [('TRANSFORMS', [('面部定位', '', '')])] var + 0.0
+  DRV node_groups 面部阴影阈值控制 nodes["合并 XYZ.011"].inputs[2].default_value [('TRANSFORMS', [('面部定位', '', '')])] var + 0.0
+骨骼约束指向相机/跟踪:
+   宵宫_arm 足首.L DAMPED_TRACK 宵宫_arm ひざ.L 0.0
+   宵宫_arm つま先.L DAMPED_TRACK 宵宫_arm 足首.L 0.0
+   宵宫_arm 足首.R DAMPED_TRACK 宵宫_arm ひざ.R 0.0
+   宵宫_arm つま先.R DAMPED_TRACK 宵宫_arm 足首.R 0.0
+用到镜头方向的节点:
+   MAT mmd_edge.disabled LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_edge.包 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_edge.指甲 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_edge.白结 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_edge.神之眼 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_edge.神之眼AL LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_edge.結1 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_edge.红結 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_edge.红繩 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_edge.肌 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_edge.腰帶結 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_edge.衣 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_edge.衣摆 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_edge.面 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_edge.面1 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_edge.頭飾 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_edge.髮 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_0 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_0.002 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_0.003 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_0.004 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_0.005 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_0.006 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_0.007 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_0.008 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_1 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_1.001 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_1.002 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_1.003 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_1.004 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_1.005 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_1.006 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_10 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_11 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_13 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_14 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_2 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_2.002 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_2.003 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_2.004 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_2.005 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_2.006 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_2.007 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_3 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_3.001 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_3.002 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_4 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_4.002 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_4.003 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_4.004 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_4.005 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_4.006 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_4.007 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_4.008 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_5 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_5.001 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_5.002 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_5.003 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_5.004 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_5.005 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_5.006 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_5.007 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_6 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_6.001 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_6.002 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_6.003 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_6.004 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_6.005 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_6.006 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_7 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_7.001 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_7.002 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_7.003 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_7.004 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_8 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_8.001 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_8.002 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_8.003 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_9 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_9.001 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_9.002 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT mmd_tools_rigid_9.003 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT 星目 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT 白目 LIGHT_PATH ['Is Shadow Ray'] 
+   MAT 目 LIGHT_PATH ['Is Shadow Ray'] 
+   GRP SHADER AOV法线输出 VECT_TRANSFORM ['Vector'] WORLD>CAMERA
+   GRP SHADER AOV法线输出 NEW_GEOMETRY ['Normal'] 
+   GRP SHADER lighting NEW_GEOMETRY ['Normal'] 
+   GRP SHADER lighting VECT_TRANSFORM ['Vector'] WORLD>OBJECT
+   GRP SHADER Matcap TEX_COORD ['Normal'] 
+   GRP SHADER Matcap VECT_TRANSFORM ['Vector'] OBJECT>CAMERA
+   GRP SHADER Matcap.body VECT_TRANSFORM ['Vector'] OBJECT>CAMERA
+   GRP SHADER Matcap.body TEX_COORD ['Normal'] 
+   GRP SHADER Matcap.body2 TEX_COORD ['Normal'] 
+   GRP SHADER Matcap.body2 VECT_TRANSFORM ['Vector'] OBJECT>CAMERA
+   GRP SHADER MMDEdgePreview LIGHT_PATH ['Is Camera Ray', 'Is Glossy Ray'] 
+   GRP SHADER MMDEdgePreview NEW_GEOMETRY ['Backfacing'] 
+   GRP SHADER 面部阴影阈值控制 VECT_TRANSFORM ['Vector'] WORLD>OBJECT
+   GRP SHADER 面部阴影阈值控制 VECT_TRANSFORM ['Vector'] WORLD>OBJECT
+   GRP SHADER 面部阴影阈值控制 VECT_TRANSFORM ['Vector'] WORLD>OBJECT
+   GRP SHADER 面部阴影阈值控制 TEX_COORD ['UV'] 

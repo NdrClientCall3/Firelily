@@ -1,0 +1,1 @@
+cd "$(dirname "$0")"; export PYTHONUTF8=1; D:/apps/freecad/bin/python.exe 看体块.py ../tmp/iso.npz ${1:-.98} 1.262 .005 && bash b.sh 看体块_图.py G:/Firelily_game/model3d/body3/形体3/tmp/iso.npz G:/Firelily_game/model3d/body3/形体3/tmp/iso.png ${2:-1.0,1.36} 0 40 90 140 180 0/60

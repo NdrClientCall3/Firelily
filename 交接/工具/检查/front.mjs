@@ -1,0 +1,2 @@
+import fs from 'node:fs'; import { serve } from 'file:///G:/Firelily_game/model3d/web/tools/serve.mjs'; import { browser } from 'file:///G:/Firelily_game/model3d/web/tools/cdp.mjs';
+const s=await serve(0),b=await browser(),p=await b.page(`http://127.0.0.1:${s.address().port}/?shot=1&dpr=2&yaw=0&pitch=3`,1157,842); await p.ev('fl.S.expr="";fl.tick(0)'); fs.writeFileSync(process.argv[2],Buffer.from((await p.ev(`fl.renderer.domElement.toDataURL('image/png')`)).split(',')[1],'base64')); await b.close(); s.close(); process.exit(0);

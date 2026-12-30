@@ -1,0 +1,1 @@
+cd "$(dirname "$0")/.."; sed "s#body/tmp/step04_now.blend#body/tmp/v11.blend#" tools/seam.py > tmp/seam_run.py; D:/apps/blender/blender.exe -b --factory-startup --python tmp/seam_run.py 2>&1 | grep -E "点数|rror"
